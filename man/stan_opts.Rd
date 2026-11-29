@@ -8,7 +8,7 @@ stan_opts(
   object = NULL,
   samples = 2000,
   method = c("sampling", "vb", "laplace", "pathfinder"),
-  backend = c("rstan", "cmdstanr"),
+  backend = c("rstan", "cmdstanr", "stanli"),
   return_fit = TRUE,
   ...
 )
@@ -27,7 +27,10 @@ variational inference ("vb") and, as experimental features if the
 laplace algorithm ("laplace") or pathfinder ("pathfinder").}
 
 \item{backend}{Character string indicating the backend to use for fitting
-stan models. Supported arguments are "rstan" (default) or "cmdstanr".}
+stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+"stanli". "stanli" uses the \code{stanli} package, which needs no C++
+toolchain, and supports \code{method = "sampling"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
 \item{return_fit}{Logical, defaults to TRUE. Should the fit stan model be
 returned.}

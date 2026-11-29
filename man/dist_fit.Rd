@@ -34,7 +34,10 @@ also supported.}
 be printed.}
 
 \item{backend}{Character string indicating the backend to use for fitting
-stan models. Supported arguments are "rstan" (default) or "cmdstanr".}
+stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+"stanli". "stanli" uses the \code{stanli} package, which needs no C++
+toolchain, and supports \code{method = "sampling"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 }
 \value{
 A stan fit of an interval censored distribution

@@ -65,7 +65,10 @@ observation model. Defaults to \code{\link[=obs_opts]{obs_opts()}}.}
 \item{CrIs}{Numeric vector of credible intervals to calculate.}
 
 \item{backend}{Character string indicating the backend to use for fitting
-stan models. Supported arguments are "rstan" (default) or "cmdstanr".}
+stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+"stanli". "stanli" uses the \code{stanli} package, which needs no C++
+toolchain, and supports \code{method = "sampling"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
 \item{seeding_time}{Integer; the number of days before the first time point
 of \code{R}; default is \code{NULL}, in which case it is set to the maximum of the

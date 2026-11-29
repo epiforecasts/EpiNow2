@@ -867,7 +867,7 @@ create_stan_args <- function(stan = stan_opts(),
   if (fixed_param) {
     if (stan$backend == "rstan") {
       stan$algorithm <- "Fixed_param"
-    } else if (stan$backend == "cmdstanr") {
+    } else if (stan$backend %in% c("cmdstanr", "stanli")) {
       stan$fixed_param <- TRUE
       stan$adapt_delta <- NULL
       stan$max_treedepth <- NULL
@@ -893,7 +893,8 @@ create_stan_args <- function(stan = stan_opts(),
   stan_args$return_fit <- NULL
   # Drop Stan-internal deterministic quantities from rstan monitoring: their
   # NA R-hat would otherwise trigger a spurious convergence warning.
-  if (!fixed_param && inherits(stan_args$object, "stanmodel") &&
+  if (!fixed_param &&
+        inherits(stan_args$object, c("stanmodel", "epinow2_stanli_model")) &&
         is.null(stan_args$pars)) {
     exclude <- character(0)
     if (model %in% c(

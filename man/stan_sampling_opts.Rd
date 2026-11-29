@@ -14,7 +14,7 @@ stan_sampling_opts(
   seed = as.integer(runif(1, 1, 1e+08)),
   future = FALSE,
   max_execution_time = Inf,
-  backend = c("rstan", "cmdstanr"),
+  backend = c("rstan", "cmdstanr", "stanli"),
   ...
 )
 }
@@ -53,14 +53,17 @@ returned. If less than 2 chains return within the allowed time then
 estimation will fail with an informative error.}
 
 \item{backend}{Character string indicating the backend to use for fitting
-stan models. Supported arguments are "rstan" (default) or "cmdstanr".}
+stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+"stanli". "stanli" uses the \code{stanli} package, which needs no C++
+toolchain, and supports \code{method = "sampling"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
-\item{...}{Additional parameters to pass to \code{\link[rstan:sampling]{rstan::sampling()}} or
-\code{\link[cmdstanr:sample]{cmdstanr::sample()}}.}
+\item{...}{Additional parameters to pass to \code{\link[rstan:sampling]{rstan::sampling()}},
+\code{\link[cmdstanr:sample]{cmdstanr::sample()}} or \code{\link[stanli:sample_model]{stanli::sample_model()}}.}
 }
 \value{
-A list of arguments to pass to \code{\link[rstan:sampling]{rstan::sampling()}} or
-\code{\link[cmdstanr:sample]{cmdstanr::sample()}}.
+A list of arguments to pass to \code{\link[rstan:sampling]{rstan::sampling()}},
+\code{\link[cmdstanr:sample]{cmdstanr::sample()}} or \code{\link[stanli:sample_model]{stanli::sample_model()}}.
 }
 \description{
 Defines a list specifying the arguments passed to either \code{\link[rstan:sampling]{rstan::sampling()}}

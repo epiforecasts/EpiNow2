@@ -734,12 +734,12 @@ obs_opts <- function(family = c("negbin", "poisson"),
 #'
 #' @inheritParams stan_opts
 #'
-#' @param ... Additional parameters to pass to [rstan::sampling()] or
-#' [cmdstanr::sample()].
+#' @param ... Additional parameters to pass to [rstan::sampling()],
+#' [cmdstanr::sample()] or [stanli::sample_model()].
 #' @importFrom utils modifyList
-#' @importFrom cli cli_warn
-#' @return A list of arguments to pass to [rstan::sampling()] or
-#' [cmdstanr::sample()].
+#' @importFrom cli cli_warn cli_abort
+#' @return A list of arguments to pass to [rstan::sampling()],
+#' [cmdstanr::sample()] or [stanli::sample_model()].
 #' @export
 #' @examples
 #' stan_sampling_opts(samples = 2000)
@@ -752,7 +752,7 @@ stan_sampling_opts <- function(cores = getOption("mc.cores", 1L),
                                seed = as.integer(runif(1, 1, 1e8)),
                                future = FALSE,
                                max_execution_time = Inf,
-                               backend = c("rstan", "cmdstanr"),
+                               backend = c("rstan", "cmdstanr", "stanli"),
                                ...) {
   dot_args <- list(...)
   backend <- arg_match(backend)
@@ -777,21 +777,26 @@ stan_sampling_opts <- function(cores = getOption("mc.cores", 1L),
   }
   dot_args$iter <- NULL
   dot_args$iter_sampling <- NULL
-  if (backend == "rstan") {
-    opts <- c(opts, list(
+  iter_sampling <- ceiling(samples / opts$chains)
+  backend_opts <- switch(backend,
+    rstan = list(
       cores = cores,
       warmup = warmup,
       control = control_def,
-      iter = ceiling(samples / opts$chains) + warmup
-    ))
-  } else if (backend == "cmdstanr") {
-    opts <- c(opts, list(
+      iter = iter_sampling + warmup
+    ),
+    cmdstanr = c(list(
       parallel_chains = cores,
       iter_warmup = warmup,
-      iter_sampling = ceiling(samples / opts$chains)
+      iter_sampling = iter_sampling
+    ), control_def),
+    stanli = c(list(
+      parallel_chains = cores,
+      iter_warmup = warmup,
+      iter_sampling = iter_sampling
     ), control_def)
-  }
-  c(opts, dot_args)
+  )
+  c(opts, backend_opts, dot_args)
 }
 
 #' Stan Variational Bayes Options
@@ -909,7 +914,10 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 #' laplace algorithm ("laplace") or pathfinder ("pathfinder").
 #'
 #' @param backend Character string indicating the backend to use for fitting
-#' stan models. Supported arguments are "rstan" (default) or "cmdstanr".
+#' stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+#' "stanli". "stanli" uses the `stanli` package, which needs no C++
+#' toolchain, and supports `method = "sampling"` only (see
+#' [epinow2_stanli_model()]).
 #'
 #' @param return_fit Logical, defaults to TRUE. Should the fit stan model be
 #' returned.
@@ -932,7 +940,7 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 stan_opts <- function(object = NULL,
                       samples = 2000,
                       method = c("sampling", "vb", "laplace", "pathfinder"),
-                      backend = c("rstan", "cmdstanr"),
+                      backend = c("rstan", "cmdstanr", "stanli"),
                       return_fit = TRUE,
                       ...) {
   method <- arg_match(method)
@@ -946,6 +954,9 @@ stan_opts <- function(object = NULL,
         to use the {col_blue('cmdstanr')} backend."
       )
     )
+  }
+  if (backend == "stanli") {
+    check_stanli_installed()
   }
   opts <- list()
   if (!is.null(object)) {
@@ -961,6 +972,8 @@ stan_opts <- function(object = NULL,
       backend <- "rstan"
     } else if (inherits(object, "CmdStanModel")) {
       backend <- "cmdstanr"
+    } else if (inherits(object, "epinow2_stanli_model")) {
+      backend <- "stanli"
     } else {
       cli_abort(
         c(
@@ -969,8 +982,16 @@ stan_opts <- function(object = NULL,
       )
     }
   } else {
-    backend <- arg_match(backend, values = c("rstan", "cmdstanr"))
     opts <- c(opts, list(backend = backend))
+  }
+  if (backend == "stanli" && method != "sampling") {
+    cli_abort(
+      c(
+        "!" = "The {col_blue('stanli')} backend supports
+        {.var method} = {col_blue('sampling')} only.",
+        "i" = "You've supplied {.strong {method}}."
+      )
+    )
   }
   opts <- c(opts, list(
     object = object,

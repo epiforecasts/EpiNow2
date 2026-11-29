@@ -5,14 +5,17 @@
 \title{Return a stan model object for the appropriate backend}
 \usage{
 epinow2_stan_model(
-  backend = c("rstan", "cmdstanr"),
+  backend = c("rstan", "cmdstanr", "stanli"),
   model = c("estimate_infections", "simulate_infections", "estimate_secondary",
     "simulate_secondary", "estimate_truncation", "estimate_dist", "dist_fit")
 )
 }
 \arguments{
 \item{backend}{Character string indicating the backend to use for fitting
-stan models. Supported arguments are "rstan" (default) or "cmdstanr".}
+stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+"stanli". "stanli" uses the \code{stanli} package, which needs no C++
+toolchain, and supports \code{method = "sampling"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
 \item{model}{A character string indicating the model to use. One of
 "estimate_infections" (default), "simulate_infections",
@@ -20,8 +23,9 @@ stan models. Supported arguments are "rstan" (default) or "cmdstanr".}
 "estimate_dist", or "dist_fit".}
 }
 \value{
-A stan model object (either \code{rstan::stanmodel} or
-\code{cmdstanr::CmdStanModel}, depending on the backend)
+A stan model object (\code{rstan::stanmodel},
+\code{cmdstanr::CmdStanModel} or \code{epinow2_stanli_model}, depending on
+the backend)
 }
 \description{
 Return a stan model object for the appropriate backend

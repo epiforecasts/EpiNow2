@@ -63,6 +63,103 @@ epinow2_stan_header <- function() {
   system.file("include", "epinow2.hpp", package = "EpiNow2", mustWork = TRUE)
 }
 
+#' Load an EpiNow2 model with the stanli backend
+#'
+#' @description `r lifecycle::badge("experimental")`
+#' Prepares a model for [stanli](https://github.com/seantalts/stanli), which
+#' compiles Stan programs without a C++ toolchain. stanli builds a model
+#' together with its data, so the model is built when it is fitted, and
+#' this returns its code.
+#'
+#' stanli cannot use the package's C++ header ([epinow2_stan_header()]), so
+#' the functions it implements are given pure Stan definitions from
+#' `inst/stan/stanli` instead. These compute the same values and gradients,
+#' more slowly.
+#'
+#' @inheritParams epinow2_cmdstan_model
+#' @return An object of class `epinow2_stanli_model`, a list with the model
+#' name, its code and the directory its `#include` statements are resolved
+#' from.
+#' @export
+epinow2_stanli_model <- function(model = "estimate_infections",
+                                 dir = system.file(
+                                   "stan",
+                                   package = "EpiNow2"
+                                 ),
+                                 verbose = FALSE) {
+  check_stanli_installed()
+  if (verbose) {
+    cli_inform("Using model {col_blue(model)}.")
+    cli_inform("{.var dir} is {.file {dir}}.")
+  }
+  structure(
+    list(
+      model = model,
+      code = stanli_model_code(model, dir),
+      include_paths = dir
+    ),
+    class = "epinow2_stanli_model"
+  )
+}
+
+#' Stan code of a model with definitions for the C++ functions
+#'
+#' @description
+#' Adds an `#include` of `stanli/<file>` at the end of the functions block for
+#' each `functions/<file>` the model includes and that has a counterpart in
+#' `stanli`. Those files define, in pure Stan, the functions that
+#' `functions/<file>` only declares.
+#'
+#' @inheritParams epinow2_stanli_model
+#' @return A character string with the model code.
+#' @keywords internal
+stanli_model_code <- function(model, dir) {
+  code <- readLines(file.path(dir, paste0(model, ".stan")), warn = FALSE)
+  block_start <- grep("^\\s*functions\\s*\\{", code)[1]
+  if (!is.na(block_start)) {
+    block_end <- block_start + grep("^\\}", code[-seq_len(block_start)])[1]
+    block <- code[block_start:block_end]
+    included <- sub(
+      "^\\s*#include\\s+functions/(.+)\\s*$", "\\1",
+      grep("^\\s*#include\\s+functions/", block, value = TRUE)
+    )
+    definitions <- file.path("stanli", included)
+    definitions <- definitions[file.exists(file.path(dir, definitions))]
+    if (length(definitions) > 0) {
+      code <- append(
+        code, paste("#include", definitions), after = block_end - 1
+      )
+    }
+  }
+  paste(code, collapse = "\n")
+}
+
+#' Check that stanli and its runtime are installed
+#'
+#' @importFrom cli cli_abort
+#' @return Invisibly `TRUE`; errors if stanli or its runtime is not
+#' installed.
+#' @keywords internal
+check_stanli_installed <- function() {
+  if (!requireNamespace("stanli", quietly = TRUE)) {
+    cli_abort(
+      c(
+        "x" = "The {col_blue('stanli')} R package is not installed.",
+        "i" = "Install it from {.url https://seantalts.r-universe.dev}."
+      )
+    )
+  }
+  if (!stanli::stanli_available()) {
+    cli_abort(
+      c(
+        "x" = "The {col_blue('stanli')} runtime is not installed.",
+        "i" = "Install it with {.code stanli::stanli_install()}."
+      )
+    )
+  }
+  invisible(TRUE)
+}
+
 #' Load an EpiNow2 rstan model.
 #'
 #' The models are pre-compiled upon package install and is returned here.
@@ -84,11 +181,12 @@ epinow2_rstan_model <- function(model = "estimate_infections") {
 ##' "estimate_secondary", "simulate_secondary", "estimate_truncation",
 ##' "estimate_dist", or "dist_fit".
 ##' @inheritParams stan_opts
-##' @return A stan model object (either \code{rstan::stanmodel} or
-##'   \code{cmdstanr::CmdStanModel}, depending on the backend)
+##' @return A stan model object (\code{rstan::stanmodel},
+##'   \code{cmdstanr::CmdStanModel} or \code{epinow2_stanli_model}, depending on
+##'   the backend)
 ##' @importFrom rlang arg_match
 ##' @keywords internal
-epinow2_stan_model <- function(backend = c("rstan", "cmdstanr"),
+epinow2_stan_model <- function(backend = c("rstan", "cmdstanr", "stanli"),
                                model = c(
                                  "estimate_infections",
                                  "simulate_infections",
@@ -102,6 +200,8 @@ epinow2_stan_model <- function(backend = c("rstan", "cmdstanr"),
   model <- arg_match(model)
   if (backend == "cmdstanr") {
     object <- epinow2_cmdstan_model(model = model)
+  } else if (backend == "stanli") {
+    object <- epinow2_stanli_model(model = model)
   } else {
     object <- epinow2_rstan_model(model = model)
   }
