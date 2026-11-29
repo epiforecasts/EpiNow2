@@ -1,4 +1,4 @@
-// Pure Stan reference for convolve_with_rev_pmf(), used only by the tests.
+// Pure Stan implementation, used by the stanli backend and the tests.
 
 /**
  * Calculate convolution indices for the case where s <= xlen
@@ -38,7 +38,8 @@ array[] int calc_conv_indices_len(int s, int xlen, int ylen) {
  * Convolve a vector with a reversed probability mass function (pure Stan).
  *
  * Reference implementation of `convolve_with_rev_pmf()`, which the package
- * models call through a C++ implementation. Used by the tests to check that
+ * models call through a C++ implementation. The stanli backend, which cannot
+ * use C++, calls it instead, and the tests use it to check the C++
  * implementation's values and gradients.
  *
  * @param x The input vector to be convolved.

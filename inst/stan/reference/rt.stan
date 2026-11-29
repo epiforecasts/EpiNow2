@@ -1,4 +1,4 @@
-// Pure Stan reference for R_to_r(), used only by the tests.
+// Pure Stan implementation, used by the stanli backend and the tests.
 
 /**
  * Helper function for calculating r from R using Newton's method

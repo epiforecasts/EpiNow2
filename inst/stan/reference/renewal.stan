@@ -1,4 +1,4 @@
-// Pure Stan reference for renewal_infections(), used only by the tests.
+// Pure Stan implementation, used by the stanli backend and the tests.
 
 /**
  * The renewal loop in pure Stan, with the same arguments and return value

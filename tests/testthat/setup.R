@@ -9,10 +9,10 @@ if (identical(Sys.getenv("NOT_CRAN"), "true")) {
     "rt.stan", "infections.stan", "delays.stan", "generated_quantities.stan"
   )
   if (!(tolower(Sys.info()[["sysname"]]) %in% "windows")) {
-    # Also expose the pure Stan reference for the C++ functions
-    references <- c(
-      "convolve_reference.stan", "renewal_reference.stan", "rt_reference.stan"
-    )
+    # Also expose the pure Stan reference for the C++ functions, renamed as
+    # they share file names with the functions they implement
+    references <- c("convolve.stan", "renewal.stan", "rt.stan")
+    reference_copies <- sub("\\.stan$", "_reference.stan", references)
     stan_fn_dir <- file.path(tempdir(), "epinow2-stan-functions")
     dir.create(stan_fn_dir, showWarnings = FALSE)
     file.copy(
@@ -20,13 +20,15 @@ if (identical(Sys.getenv("NOT_CRAN"), "true")) {
         file.path(
           system.file("stan/functions", package = "EpiNow2"), files
         ),
-        test_path("stan", references)
+        file.path(
+          system.file("stan/reference", package = "EpiNow2"), references
+        )
       ),
-      stan_fn_dir,
+      file.path(stan_fn_dir, c(files, reference_copies)),
       overwrite = TRUE
     )
     suppressMessages(
-      expose_stan_fns(c(files, references), target_dir = stan_fn_dir)
+      expose_stan_fns(c(files, reference_copies), target_dir = stan_fn_dir)
     )
   }
 }
