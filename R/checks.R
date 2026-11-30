@@ -390,7 +390,7 @@ check_gp_ls_prior <- function(ls) {
 #'   effect of warning when the lengthscale is outside this range.
 #' @keywords internal
 check_gp_lengthscale <- function(rho, stan_data) {
-  if (isTRUE(stan_data$fixed == 1)) {
+  if (!isTRUE(stan_data$n_gp_components > 0)) {
     return(invisible(NULL))
   }
   ls_range <- gp_ls_range(stan_data)
@@ -434,7 +434,7 @@ check_gp_lengthscale <- function(rho, stan_data) {
 #' @keywords internal
 check_gp_fit <- function(fit, stan_data) {
   rho_idx <- stan_data$params_variable_lookup[stan_data$param_id_rho]
-  if (is.null(fit) || isTRUE(stan_data$fixed == 1) ||
+  if (is.null(fit) || !isTRUE(stan_data$n_gp_components > 0) ||
         length(rho_idx) == 0 || is.na(rho_idx) || rho_idx == 0) {
     return(invisible(NULL))
   }

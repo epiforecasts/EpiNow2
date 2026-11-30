@@ -9,7 +9,8 @@ check_gp_lengthscale(rho, stan_data)
 \arguments{
 \item{rho}{Numeric vector of posterior lengthscale samples (in days).}
 
-\item{stan_data}{A list of Stan data as returned by \code{\link[=create_gp_data]{create_gp_data()}}.}
+\item{stan_data}{A list of Stan data as returned by \code{\link[=create_stan_data]{create_stan_data()}},
+with one Gaussian process.}
 }
 \value{
 Invisibly, the range from \code{\link[=gp_ls_range]{gp_ls_range()}}. Called for its side

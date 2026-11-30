@@ -109,25 +109,6 @@ test_that("PHI_periodic returns correct dimensions and values", {
   expect_equal(result, expected_result, tolerance = 1e-8)
 })
 
-test_that("setup_noise returns correct count of noise terms", {
-  ot_h <- 10
-  t <- 10
-  horizon <- 0
-  estimate_r <- 1
-  stationary <- 1
-  future_fixed <- 0
-  fixed_from <- 0
-  result <- setup_noise(ot_h, t, horizon, estimate_r, stationary, future_fixed, fixed_from)
-  expect_equal(result, ot_h)
-  # Test with different parameters
-  result <- setup_noise(ot_h, t, horizon, estimate_r, 0, future_fixed, fixed_from)
-  expect_equal(result, ot_h - 1)
-  result <- setup_noise(ot_h, t, horizon, 0, stationary, future_fixed, fixed_from)
-  expect_equal(result, t)
-  result <- setup_noise(ot_h, t, 2, estimate_r, stationary, 1, 3)
-  expect_equal(result, ot_h - 2 + 3)
-})
-
 test_that("setup_gp returns correct dimensions and values", {
   M <- 3
   L <- 1.0
@@ -176,13 +157,9 @@ test_that("update_gp returns correct dimensions and values", {
 })
 
 test_that("default GP settings approximate the exact Matern 3/2 kernel", {
-  data <- list(
-    t = 67, seeding_time = 0, horizon = 7, future_fixed = 0, fixed_from = 0,
-    stationary = 0, estimate_r = 1
-  )
-  gp_data <- create_gp_data(gp_opts(), data)
-  n <- gp_noise_terms(data)
-  PHI <- setup_gp(gp_data$M, gp_data$L, n, 0, gp_data$w0)
+  n <- 66
+  gp_data <- gp_basis_settings(gp_opts(), n, 2L)
+  PHI <- setup_gp(gp_data$M, gp_data$L, n, 0, gp_opts()$w0)
   for (rho in gp_ls_quantiles(gp_opts()$ls)) {
     spd <- diagSPD_Matern32(
       1, rescale_gp_lengthscale(rho, n), gp_data$L, gp_data$M
@@ -200,12 +177,9 @@ test_that("rescale_gp_lengthscale matches the half-range of the GP", {
 })
 
 test_that("default GP settings approximate the exact periodic kernel", {
-  data <- list(
-    t = 67, seeding_time = 0, horizon = 7, future_fixed = 0, fixed_from = 0,
-    stationary = 0, estimate_r = 1
-  )
-  gp_data <- create_gp_data(gp_opts(kernel = "periodic"), data)
-  n <- gp_noise_terms(data)
+  n <- 66
+  gp_data <- gp_basis_settings(gp_opts(kernel = "periodic"), n, 1L)
+  gp_data$w0 <- gp_opts()$w0
   PHI <- setup_gp(gp_data$M, gp_data$L, n, 1, gp_data$w0)
   x <- seq_len(n)
   x <- 2 * (x - mean(x)) / (n - 1)

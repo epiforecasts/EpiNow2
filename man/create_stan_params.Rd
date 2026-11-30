@@ -4,10 +4,19 @@
 \alias{create_stan_params}
 \title{Create parameters for stan}
 \usage{
-create_stan_params(params)
+create_stan_params(
+  params,
+  seeding_time = 0L,
+  t = NA_integer_,
+  horizon = NA_integer_
+)
 }
 \arguments{
 \item{params}{A list of \verb{<EpiNow2.params>} as created by \code{\link[=make_param]{make_param()}}}
+
+\item{seeding_time, t, horizon}{The seeding time, total modelled time and
+forecast horizon, which set the windows over which a time-varying state
+varies. Unused when no parameter varies over time.}
 }
 \value{
 A list of variables as expected by the stan model

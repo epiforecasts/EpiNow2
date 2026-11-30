@@ -746,3 +746,155 @@ test_that("estimate_infections recovers the prior on the initial Rt", {
   expect_equal(mean(log_R1), unname(pars$meanlog), tolerance = 0.05)
   expect_equal(sd(log_R1), unname(pars$sdlog), tolerance = 0.1)
 })
+
+# Stan data for the state of Rt and of latent infections ------------------
+
+capture_stan_data <- function(data = reported_cases, ...) {
+  captured <- NULL
+  local_mocked_bindings(
+    fit_estimate_model = function(data, init, ...) {
+      captured <<- list(data = data, init = init)
+      stop("captured")
+    },
+    .env = parent.frame()
+  )
+  expect_error(
+    estimate_infections(
+      data,
+      generation_time = gt_opts(example_generation_time),
+      verbose = FALSE, ...
+    ),
+    "captured"
+  )
+  captured
+}
+
+state_components <- function(data, param) {
+  s <- which(data$state_param_id == data[[paste0("param_id_", param)]])
+  if (length(s) == 0) {
+    return(NULL)
+  }
+  comps <- sum(data$state_comp_n[seq_len(s - 1)]) +
+    seq_len(data$state_comp_n[s])
+  list(
+    prior_on = as.integer(data$state_prior_on[s]),
+    # time points after the end of the data over which the state varies
+    future = as.integer(
+      data$state_n_free[s] - data$state_total[s] + data$horizon
+    ),
+    type = as.integer(data$comp_type[comps]),
+    diff = as.integer(data$comp_diff[comps])
+  )
+}
+
+test_that("estimate_infections builds the Rt state from the Rt settings", {
+  # comp_type: 0 = random walk, 1 = Gaussian process
+  default <- state_components(capture_stan_data()$data, "R")
+  expect_identical(default$prior_on, 1L)
+  expect_identical(default$type, 1L)
+  expect_identical(default$diff, 1L)
+  expect_identical(default$future, 0L)
+
+  stationary <- state_components(
+    capture_stan_data(rt = rt_opts(gp_on = "R0"))$data, "R"
+  )
+  expect_identical(stationary$prior_on, 1L)
+  expect_identical(stationary$diff, 0L)
+
+  rw <- capture_stan_data(rt = rt_opts(rw = 7))$data
+  expect_identical(state_components(rw, "R")$type, c(1L, 0L))
+  expect_identical(
+    as.integer(rw$rw_knots), as.integer(seq(7, rw$rw_knots_n * 7, by = 7))
+  )
+
+  rw_only <- capture_stan_data(rt = rt_opts(rw = 7), gp = NULL)$data
+  expect_identical(state_components(rw_only, "R")$type, 0L)
+
+  bp_data <- data.table::copy(reported_cases)
+  bp_data[, breakpoint := as.integer(date == as.Date("2020-03-16"))]
+  bp <- capture_stan_data(data = bp_data)$data
+  expect_identical(state_components(bp, "R")$type, c(1L, 0L))
+  expect_identical(as.integer(bp$rw_knots_n), 1L)
+  no_bp <- capture_stan_data(
+    data = bp_data, rt = rt_opts(use_breakpoints = FALSE)
+  )$data
+  expect_identical(state_components(no_bp, "R")$type, 1L)
+
+  project <- capture_stan_data(rt = rt_opts(future = "project"))$data
+  expect_identical(
+    state_components(project, "R")$future, as.integer(project$horizon)
+  )
+  estimate <- capture_stan_data(rt = rt_opts(future = "estimate"))$data
+  expect_identical(
+    state_components(estimate, "R")$future,
+    -as.integer(estimate$seeding_time)
+  )
+  fixed_from <- state_components(
+    capture_stan_data(rt = rt_opts(future = -3))$data, "R"
+  )
+  expect_identical(fixed_from$future, -3L)
+
+  periodic <- capture_stan_data(gp = gp_opts(kernel = "periodic"))$data
+  expect_identical(as.integer(periodic$gp_kernel), 1L)
+
+  constant <- capture_stan_data(gp = NULL)$data
+  expect_null(state_components(constant, "R"))
+  expect_gt(constant$params_variable_lookup[constant$param_id_R], 0)
+})
+
+test_that("estimate_infections builds the back-calculation state", {
+  backcalc <- capture_stan_data(rt = NULL)$data
+  expect_identical(backcalc$param_id_R, 0)
+  infections <- state_components(backcalc, "I")
+  expect_identical(infections$prior_on, 0L)
+  expect_identical(infections$type, 1L)
+  expect_identical(infections$diff, 0L)
+  expect_identical(infections$future, as.integer(backcalc$horizon))
+
+  shifted <- capture_stan_data(rt = NULL, gp = NULL)$data
+  expect_identical(shifted$n_states, 0L)
+  expect_identical(shifted$param_id_I, 0)
+  expect_identical(
+    capture_stan_data(rt = rt_opts(use_rt = FALSE))$data$n_states, 1L
+  )
+})
+
+test_that("the Stan data for each Rt setting is accepted by the model", {
+  bp_data <- data.table::copy(reported_cases)
+  bp_data[, breakpoint := as.integer(date == as.Date("2020-03-16"))]
+  settings <- list(
+    list(),
+    list(rt = rt_opts(gp_on = "R0")),
+    list(rt = rt_opts(rw = 7), gp = NULL),
+    list(data = bp_data),
+    list(rt = rt_opts(future = "project")),
+    list(gp = gp_opts(kernel = "periodic")),
+    list(gp = NULL),
+    list(rt = NULL),
+    list(rt = NULL, gp = NULL)
+  )
+  model <- stanmodels$estimate_infections
+  for (setting in settings) {
+    captured <- do.call(capture_stan_data, setting)
+    fit <- suppressMessages(
+      rstan::sampling(model, data = captured$data, chains = 0)
+    )
+    expect_no_error(rstan::unconstrain_pars(fit, captured$init()))
+  }
+})
+
+test_that("an initial-value prior does not bound the level of the Rt state", {
+  captured <- capture_stan_data(
+    rt = rt_opts(prior = LogNormal(mean = 1, sd = 0.5, max = 3))
+  )
+  data <- captured$data
+  level <- data$params_variable_lookup[data$param_id_R]
+  expect_equal(data$params_upper[level], 3)
+
+  model <- stanmodels$estimate_infections
+  fit <- suppressMessages(rstan::sampling(model, data = data, chains = 0))
+  init <- captured$init()
+  # a level above the prior's maximum is a valid parameter value
+  init$params[level] <- 5
+  expect_no_error(rstan::unconstrain_pars(fit, init))
+})

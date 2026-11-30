@@ -1,0 +1,167 @@
+gp <- function(diff = FALSE, ...) gp_component(gp_opts(...), diff = diff)
+state_params <- function(name, state) {
+  as_trajectory(list(make_param(name, state, lower_bound = 0)), name)
+}
+# 30 observed days after 7 days of seeding, and a 7-day horizon
+stan_params <- function(params) {
+  create_stan_params(params, seeding_time = 7, t = 44, horizon = 7)
+}
+
+test_that("new_state builds a state specification", {
+  spec <- new_state(
+    LogNormal(mean = 1, sd = 0.5), prior_on = "initial",
+    components = list(gp(diff = TRUE))
+  )
+  expect_s3_class(spec, "state_spec")
+  expect_true(is_state_spec(spec))
+  expect_identical(spec$prior_on, "initial")
+  expect_identical(spec$future, "latest")
+  expect_length(spec$components, 1)
+  expect_false(is_state_spec(LogNormal(mean = 1, sd = 0.5)))
+  expect_error(new_state(Normal(1, 1), prior_on = "init"), "prior_on")
+})
+
+test_that("gp_component and rw_component build components", {
+  g <- gp(diff = TRUE, kernel = "se")
+  expect_identical(g$type, "gp")
+  expect_identical(g$diff, 1L)
+  expect_identical(g$gp$kernel, "se")
+  r <- rw_component(c(20, 5, 45))
+  expect_identical(r$type, "rw")
+  expect_identical(r$diff, 1L)
+  expect_identical(r$knots, c(5L, 20L, 45L))
+  expect_s3_class(r$sd, "dist_spec")
+  expect_error(rw_component(0), "Element 1 is not >= 1")
+})
+
+test_that("create_stan_params emits random walk state data", {
+  out <- stan_params(state_params(
+    "R", new_state(
+      Normal(0.5, 0.1), components = list(rw_component(c(5L, 15L, 40L)))
+    )
+  ))
+  expect_identical(out$n_states, 1L)
+  expect_identical(out$state_param_id, array(1L))
+  expect_identical(out$state_link, array(0L))
+  expect_identical(out$state_comp_n, array(1L))
+  expect_identical(out$comp_type, array(0L))
+  expect_identical(out$comp_pos, array(1L))
+  expect_identical(out$comp_diff, array(1L))
+  expect_identical(out$n_rw_components, 1L)
+  expect_identical(out$n_gp_components, 0L)
+  # the knot after the free window (30 days) is dropped
+  expect_identical(out$rw_n_free, array(30L))
+  expect_identical(out$rw_knots_n, array(2L))
+  expect_identical(out$rw_knots, array(c(5L, 15L)))
+  # the step sd is a parameter of its own, after the level
+  expect_identical(out$rw_sd_id, array(2L))
+  expect_identical(out$param_id_bp_sd, 2L)
+  expect_identical(as.integer(out$prior_dist), c(2L, 2L))
+  expect_equal(as.numeric(out$prior_dist_params), c(0.5, 0.1, 0, 0.1))
+})
+
+test_that("create_stan_params emits Gaussian process state data", {
+  out <- stan_params(state_params(
+    "R", new_state(Normal(0.5, 0.1), components = list(gp(diff = TRUE)))
+  ))
+  expect_identical(out$comp_type, array(1L))
+  expect_identical(out$n_gp_components, 1L)
+  expect_identical(out$gp_kernel, array(2L)) # matern default
+  expect_identical(out$gp_n_free, array(30L))
+  expect_identical(out$gp_diff, array(1L))
+  # magnitude and lengthscale are parameters of their own, after the level
+  expect_identical(out$gp_alpha_id, array(2L))
+  expect_identical(out$gp_rho_id, array(3L))
+  expect_identical(out$param_id_alpha, 2L)
+  expect_identical(out$param_id_rho, 3L)
+})
+
+test_that("create_stan_params emits a composed GP and random walk state", {
+  out <- stan_params(state_params(
+    "R", new_state(
+      LogNormal(1, 1), prior_on = "initial",
+      components = list(gp(diff = TRUE), rw_component(c(7L, 14L)))
+    )
+  ))
+  expect_identical(out$n_components, 2L)
+  expect_identical(out$state_comp_n, array(2L))
+  expect_identical(out$comp_type, array(c(1L, 0L)))
+  expect_identical(out$comp_pos, array(c(1L, 1L)))
+  expect_identical(out$comp_diff, array(c(1L, 1L)))
+  expect_identical(out$state_prior_on, array(1L))
+  expect_identical(c(out$gp_alpha_id, out$gp_rho_id, out$rw_sd_id), 2:4)
+})
+
+test_that("create_stan_params sets the windows from the future setting", {
+  window <- function(future, name = "R") {
+    out <- stan_params(state_params(name, new_state(
+      LogNormal(mean = 1, sd = 0.5), components = list(gp(diff = TRUE)),
+      future = future
+    )))
+    c(out$state_total, out$state_n_free, out$state_n_centre)
+  }
+  # 37 days after seeding, of which 30 observed
+  expect_identical(window("latest"), c(37L, 30L, 30L))
+  expect_identical(window("project"), c(37L, 37L, 30L))
+  # "estimate" holds the state from a seeding time before the end of the data
+  expect_identical(window("estimate"), c(37L, 23L, 23L))
+  expect_identical(window(-3L), c(37L, 27L, 27L))
+  # latent infections also span the seeding period
+  expect_identical(window("project", "I"), c(44L, 44L, 37L))
+})
+
+test_that("create_stan_params places the prior and differencing separately", {
+  for (prior_on in c("mean", "initial")) {
+    for (diff in c(FALSE, TRUE)) {
+      out <- stan_params(state_params(
+        "R", new_state(
+          Normal(0.4, 0.05), prior_on = prior_on,
+          components = list(gp(diff = diff))
+        )
+      ))
+      initial <- prior_on == "initial"
+      expect_identical(out$state_prior_on, array(as.integer(initial)))
+      expect_identical(out$comp_diff, array(as.integer(diff)))
+      expect_identical(out$gp_diff, array(as.integer(diff)))
+      # the level keeps its prior, which the model applies to the initial
+      # value instead when the prior is on the initial value
+      expect_equal(as.numeric(out$prior_dist_params[1:2]), c(0.4, 0.05))
+      expect_identical(
+        as.integer(out$params_skip_state_init_prior),
+        c(as.integer(initial), 0L, 0L)
+      )
+    }
+  }
+})
+
+test_that("create_stan_params accepts fixed state hyperparameters", {
+  out <- stan_params(state_params(
+    "R", new_state(
+      Normal(0.5, 0.1), components = list(rw_component(5, sd = Fixed(0.1)))
+    )
+  ))
+  expect_identical(out$n_params_fixed, 1L)
+  expect_identical(out$params_fixed_lookup[out$rw_sd_id], 1L)
+})
+
+test_that("create_stan_params errors for unsupported or fixed states", {
+  state <- new_state(Normal(0.5, 0.1), components = list(rw_component(5)))
+  expect_error(
+    stan_params(list(make_param("pop", state, lower_bound = 0))),
+    "not supported by this model"
+  )
+  expect_error(
+    stan_params(state_params("R", new_state(
+      Fixed(0.4), prior_on = "initial", components = list(gp(diff = TRUE))
+    ))),
+    "cannot be fixed"
+  )
+})
+
+test_that("create_stan_params is a no-op without states", {
+  out <- create_stan_params(state_params("R", Normal(0.5, 0.1)))
+  expect_identical(out$n_states, 0L)
+  expect_identical(out$n_rw_components, 0L)
+  expect_identical(out$n_gp_components, 0L)
+  expect_identical(out$trajectory_param_id, array(1L))
+})

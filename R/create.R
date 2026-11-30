@@ -178,9 +178,6 @@ create_future_rt <- function(future = c("latest", "project", "estimate"),
 #' `rt = NULL`. The non-mechanistic model internally uses the setting
 #' `rt = rt_opts(use_rt = FALSE, future = "project", gp_on = "R0")`.
 #'
-#' @param breakpoints An integer vector (binary) indicating the location of
-#' breakpoints.
-#'
 #' @param horizon Numeric, forecast horizon.
 #'
 #' @param data A `data.table` of case data (optional). Used for validation
@@ -199,15 +196,9 @@ create_future_rt <- function(future = c("latest", "project", "estimate"),
 #'
 #' # settings when no Rt is desired
 #' create_rt_data(rt = NULL)
-#'
-#' # using breakpoints
-#' create_rt_data(rt_opts(use_breakpoints = TRUE), breakpoints = rep(1, 10))
-#'
-#' # using random walk
-#' create_rt_data(rt_opts(rw = 7), breakpoints = rep(1, 10))
 #' }
-create_rt_data <- function(rt = rt_opts(), breakpoints = NULL,
-                           delay = 0, horizon = 0, data = NULL) {
+create_rt_data <- function(rt = rt_opts(), delay = 0, horizon = 0,
+                           data = NULL) {
   # Define if GP is on or off
   if (is.null(rt)) {
     rt <- rt_opts(
@@ -222,33 +213,6 @@ create_rt_data <- function(rt = rt_opts(), breakpoints = NULL,
     future = rt$future,
     delay = delay
   )
-  # apply random walk
-  if (rt$rw != 0) {
-    if (is.null(breakpoints)) {
-      cli_abort(
-        c(
-          "!" = "breakpoints must be supplied when using random walk."
-        )
-      )
-    }
-
-    breakpoints <- seq_along(breakpoints)
-    breakpoints <- floor(breakpoints / rt$rw)
-    if (rt$future != "project") {
-      max_bps <- length(breakpoints) - horizon + future_rt$from
-      if (max_bps < length(breakpoints)) {
-        breakpoints[(max_bps + 1):length(breakpoints)] <- breakpoints[max_bps]
-      }
-    }
-  } else {
-    breakpoints <- cumsum(breakpoints)
-  }
-
-  if (sum(breakpoints) == 0) {
-    rt$use_breakpoints <- FALSE
-  }
-  # add a shift for 0 effect in breakpoints
-  breakpoints <- breakpoints + 1
 
   # Get pop_floor value
   pop_floor_value <- rt$pop_floor
@@ -276,14 +240,9 @@ create_rt_data <- function(rt = rt_opts(), breakpoints = NULL,
   # map settings to underlying gp stan requirements
   rt_data <- list(
     estimate_r = as.numeric(rt$use_rt),
-    bp_n = ifelse(rt$use_breakpoints, max(breakpoints) - 1, 0),
-    breakpoints = breakpoints,
-    future_fixed = as.numeric(future_rt$fixed),
-    fixed_from = future_rt$from,
     use_pop =
       as.integer(rt$pop != Fixed(0)) + as.integer(rt$pop_period == "all"),
     pop_floor = pop_floor_value,
-    stationary = as.numeric(rt$gp_on == "R0"),
     future_time = horizon - future_rt$from,
     growth_method = list(
       "infections" = 0, "infectiousness" = 1
@@ -291,6 +250,63 @@ create_rt_data <- function(rt = rt_opts(), breakpoints = NULL,
   )
   rt_data
 }
+
+#' Build the time-varying state of the reproduction number
+#'
+#' Translates the Rt settings into the state the model fits: the prior of
+#' [rt_opts()] applies to the initial reproduction number, a Gaussian process
+#' (if `gp` is given) acts on log Rt itself (`gp_on = "R0"`) or on its first
+#' differences (`gp_on = "R_t-1"`), and a random walk steps on every `rw`-th
+#' day or, without `rw`, on the days flagged in the `breakpoint` column.
+#'
+#' @param rt An `<rt_opts>` object.
+#' @param gp A `<gp_opts>` object, or `NULL` for no Gaussian process.
+#' @param breakpoints The `breakpoint` column over the observed and forecast
+#'   window after seeding, or `NULL`.
+#' @return The internal state specification of Rt, or the prior of `rt` when
+#'   Rt does not vary over time.
+#' @keywords internal
+rt_state_spec <- function(rt, gp, breakpoints) {
+  components <- list()
+  if (!is.null(gp)) {
+    components <- list(gp_component(gp, diff = rt$gp_on != "R0"))
+  }
+  rw_knots <- NULL
+  if (rt$rw > 0) {
+    rw_knots <- seq_len(length(breakpoints) %/% rt$rw) * rt$rw
+  } else if (rt$use_breakpoints) {
+    rw_knots <- which(breakpoints == 1)
+  }
+  if (length(rw_knots) > 0) {
+    components <- c(components, list(rw_component(rw_knots)))
+  }
+  if (length(components) == 0) {
+    return(rt$prior)
+  }
+  new_state(
+    rt$prior, prior_on = "initial", components = components,
+    future = rt$future
+  )
+}
+
+#' Build the time-varying state of latent infections for back-calculation
+#'
+#' @param gp A `<gp_opts>` object, or `NULL` for no Gaussian process.
+#' @return The internal state specification: a stationary Gaussian process on
+#'   the log scale around a level of one, over the whole time series and
+#'   forecast horizon, or `NULL` when `gp` is `NULL` (infections are then the
+#'   shifted reported cases themselves).
+#' @keywords internal
+backcalc_state_spec <- function(gp) {
+  if (is.null(gp)) {
+    return(NULL)
+  }
+  new_state(
+    Fixed(1), prior_on = "mean",
+    components = list(gp_component(gp, diff = FALSE)), future = "project"
+  )
+}
+
 #' Create Back Calculation Data
 #'
 #' @description
@@ -316,93 +332,18 @@ create_backcalc_data <- function(backcalc = backcalc_opts()) {
   )
 }
 
-#' Create Gaussian Process Data
-#'
-#' @description
-#' Takes the output of [gp_opts()] and converts it into a list understood by
-#' stan.
-#' @param gp A list of options as generated by [gp_opts()] to define the
-#' Gaussian process. Defaults to [gp_opts()]. Set to `NULL` to disable the
-#' Gaussian process.
-#' @param data A list containing the following numeric values:
-#' `t`, `seeding_time`, `horizon`, `future_fixed`, `fixed_from`,
-#' `stationary` and `estimate_r`.
-#' @importFrom data.table fcase
-#' @seealso [gp_opts()]
-#' @return A list of settings defining the Gaussian process
-#' @keywords internal
-#' @examples
-#' \dontrun{
-#' # define input data required
-#' data <- list(
-#'   t = 30,
-#'   seeding_time = 7,
-#'   horizon = 7,
-#'   future_fixed = 0,
-#'   fixed_from = 0,
-#'   stationary = 0,
-#'   estimate_r = 1
-#' )
-#'
-#' # default gaussian process data
-#' create_gp_data(data = data)
-#'
-#' # settings when no gaussian process is desired
-#' create_gp_data(NULL, data)
-#'
-#' # custom lengthscale
-#' create_gp_data(gp_opts(ls = LogNormal(mean = 14, sd = 7)), data)
-#' }
-create_gp_data <- function(gp = gp_opts(), data) {
-  # Define if GP is on or off
-  if (is.null(gp)) {
-    fixed <- TRUE
-    data$stationary <- 1
-    gp <- gp_opts()
-  } else {
-    fixed <- FALSE
-  }
-
-  gp_type <- fcase(
-    gp$kernel == "se", 0,
-    gp$kernel == "periodic", 1,
-    gp$kernel == "matern" || gp$kernel == "ou", 2,
-    default = 2
-  )
-  basis <- gp_basis_settings(gp, gp_noise_terms(data), gp_type)
-
-  # map settings to underlying gp stan requirements
-  gp_data <- list(
-    fixed = as.numeric(fixed),
-    M = basis$M,
-    L = basis$L,
-    gp_type = gp_type,
-    nu = gp$matern_order,
-    w0 = gp$w0
-  )
-
-  gp_data <- c(data, gp_data)
-  gp_data
-}
-
 #' Number of time points modelled by the Gaussian process
 #'
 #' @description
-#' Mirrors `setup_noise()` in the Stan model.
+#' Mirrors `gp_noise_points()` in the Stan model: a differenced Gaussian
+#' process models the increments between successive time points, of which
+#' there is one fewer than time points.
 #'
-#' @inheritParams create_gp_data
-#' @return An integer giving the length of the Gaussian process.
+#' @inheritParams gp_ls_range
+#' @return An integer giving the number of time points.
 #' @keywords internal
-gp_noise_terms <- function(data) {
-  if (data$estimate_r > 0) {
-    noise_time <- data$t - data$seeding_time - (data$stationary == 0)
-  } else {
-    noise_time <- data$t
-  }
-  if (data$future_fixed > 0) {
-    noise_time <- noise_time - data$horizon + data$fixed_from
-  }
-  noise_time
+gp_noise_terms <- function(stan_data) {
+  stan_data$gp_n_free - stan_data$gp_diff
 }
 
 #' Half-range of the Gaussian process time points
@@ -517,20 +458,21 @@ gp_basis_settings <- function(gp, n, gp_type) {
 
 #' Range of lengthscales the approximate GP represents accurately
 #'
-#' @param stan_data A list of Stan data as returned by [create_gp_data()].
+#' @param stan_data A list of Stan data as returned by [create_stan_data()],
+#'   with one Gaussian process.
 #' @return A numeric vector giving the shortest and longest lengthscale (in
 #'   days) that the boundary factor and number of basis functions can
 #'   approximate accurately. The longest is `Inf` for the periodic kernel,
 #'   which has no boundary.
 #' @keywords internal
 gp_ls_range <- function(stan_data) {
-  constants <- gp_approx_constants(stan_data$gp_type, stan_data$nu)
-  periodic <- stan_data$gp_type == 1
+  constants <- gp_approx_constants(stan_data$gp_kernel, stan_data$gp_nu)
+  periodic <- stan_data$gp_kernel == 1
+  L <- stan_data$gp_boundary_scale
   S <- gp_half_range(gp_noise_terms(stan_data))
   c(
-    constants$m_factor * gp_boundary_factor(stan_data$L, periodic) * S /
-      stan_data$M,
-    if (periodic) Inf else stan_data$L * S / constants$c_factor
+    constants$m_factor * gp_boundary_factor(L, periodic) * S / stan_data$gp_M,
+    if (periodic) Inf else L * S / constants$c_factor
   )
 }
 
@@ -602,7 +544,6 @@ create_obs_model <- function(obs = obs_opts(), dates) {
 #' [get_seeding_time()].
 #'
 #' @inheritParams estimate_infections
-#' @inheritParams create_gp_data
 #' @inheritParams create_obs_model
 #' @inheritParams create_rt_data
 #' @inheritParams create_backcalc_data
@@ -614,11 +555,11 @@ create_obs_model <- function(obs = obs_opts(), dates) {
 #' @examples
 #' \dontrun{
 #' create_stan_data(
-#'   example_confirmed, 7, rt_opts(), gp_opts(), obs_opts(), 7,
-#'   backcalc_opts(), create_shifted_cases(example_confirmed, 7, 14, 7)
+#'   example_confirmed, 7, rt_opts(), obs_opts(), 7,
+#'   backcalc_opts(), params = list()
 #' )
 #' }
-create_stan_data <- function(data, seeding_time, rt, gp, obs, backcalc,
+create_stan_data <- function(data, seeding_time, rt, obs, backcalc,
                              forecast, params) {
   cases <- data[(seeding_time + 1):.N]
   cases[, lookup := seq_len(.N)]
@@ -657,15 +598,12 @@ create_stan_data <- function(data, seeding_time, rt, gp, obs, backcalc,
   stan_data <- c(
     stan_data,
     create_rt_data(rt,
-      breakpoints = cases$breakpoint,
       delay = stan_data$seeding_time, horizon = stan_data$horizon,
       data = data
     )
   )
   # backcalculation settings
   stan_data <- c(stan_data, create_backcalc_data(backcalc))
-  # gaussian process data
-  stan_data <- create_gp_data(gp, stan_data)
 
   # observation model data
   stan_data <- c(
@@ -676,7 +614,10 @@ create_stan_data <- function(data, seeding_time, rt, gp, obs, backcalc,
   # parameters
   stan_data <- c(
     stan_data,
-    create_stan_params(params)
+    create_stan_params(
+      params,
+      seeding_time = seeding_time, t = stan_data$t, horizon = stan_data$horizon
+    )
   )
 
   # rescale mean shifted prior for back calculation if observation scaling is
@@ -726,69 +667,43 @@ create_delay_inits <- function(stan_data) {
 #' parameters. Used in order to initialise each stan chain within a range of
 #' plausible values.
 #' @details
-#' `R_mean` is seeded from the initial-Rt prior carried in `stan_data` by
-#' [make_init_priors()], so chains start near the configured reproduction
-#' number; this is a stopgap until derived-prior parameters are initialised
-#' through the shared path (#1481). The distribution code follows
-#' [pack_init_prior()] (0: lognormal, 1: gamma, 2: normal).
+#' Each parameter, including the level and hyperparameters of a time-varying
+#' state, is initialised from its prior.
 #'
-#' Infection model fields (`fixed`, `estimate_r`, `bp_n` and `week_effect`)
-#' may be absent, as in the secondary and truncation models. Their
-#' components are then initialised as empty.
+#' Infection model fields (`estimate_r` and `week_effect`) may be absent, as
+#' in the secondary and truncation models. Their components are then
+#' initialised as empty.
 #' @param stan_data A list of data as produced by [create_stan_data()].
 #' @inheritParams create_stan_params
 #' @return An initial condition generating function
 #' @importFrom purrr map2_dbl transpose
 #' @importFrom truncnorm rtruncnorm
-#' @importFrom stats rlnorm rgamma rnorm
+#' @importFrom stats rnorm
 #' @importFrom data.table fcase
 #' @keywords internal
 create_initial_conditions <- function(stan_data, params) {
   function() {
     out <- create_delay_inits(stan_data)
 
-    if (isTRUE(stan_data$fixed == 0)) {
-      out$eta <- array(rnorm(
-        ifelse(stan_data$gp_type == 1, stan_data$M * 2, stan_data$M),
-        mean = 0, sd = 0.1
-      ))
-    } else {
-      out$eta <- array(numeric(0))
-    }
     if (isTRUE(stan_data$estimate_r == 1)) {
       out$initial_infections <- array(rnorm(1))
-      # seed R_mean from the initial-Rt prior (see @details above)
-      if (stan_data$n_init_priors > 0) {
-        p1 <- stan_data$init_dist_params[1]
-        p2 <- stan_data$init_dist_params[2]
-        r_mean <- switch(stan_data$init_dists[1] + 1L,
-          rlnorm(1, p1, p2),
-          rgamma(1, shape = p1, rate = p2),
-          rnorm(1, p1, p2)
-        )
-        out$R_mean <- array(
-          min(max(r_mean, stan_data$init_lower[1]), stan_data$init_upper[1])
-        )
-      } else {
-        out$R_mean <- array(1)
-      }
     } else {
       out$initial_infections <- array(numeric(0))
-      out$R_mean <- array(numeric(0))
     }
+    out$state_rw_steps <- array(rnorm(stan_data$n_rw_knots %||% 0, 0, 0.1))
+    out$state_gp_eta <- array(rnorm(
+      sum(stan_data$gp_M * (1 + (stan_data$gp_kernel == 1))), 0, 0.1
+    ))
 
-    if (isTRUE(stan_data$bp_n > 0)) {
-      out$bp_sd <- array(rtruncnorm(1, a = 0, mean = 0, sd = 0.1))
-      out$bp_effects <- array(rnorm(stan_data$bp_n, 0, 0.1))
-    } else {
-      out$bp_sd <- array(numeric(0))
-      out$bp_effects <- array(numeric(0))
-    }
     if (isTRUE(stan_data$week_effect > 0)) {
       out$day_of_week_simplex <- array(
         rep(1 / stan_data$week_effect, stan_data$week_effect)
       )
     }
+    params <- Filter(function(p) !is.null(p$dist), params)
+    params <- create_state_data(
+      params, stan_data$seeding_time, stan_data$t, stan_data$horizon
+    )$params
     tparams <- transpose(params)
     null <- vapply(tparams$dist, is.null, logical(1))
     fixed <- vapply(
@@ -1113,11 +1028,16 @@ create_stan_delays <- function(..., time_points = 1L) {
 ##'
 ##' @param params A list of `<EpiNow2.params>` as created by [make_param()]
 ##'
+##' @param seeding_time,t,horizon The seeding time, total modelled time and
+##'   forecast horizon, which set the windows over which a time-varying state
+##'   varies. Unused when no parameter varies over time.
+##'
 ##' @return A list of variables as expected by the stan model
 ##' @importFrom data.table fcase
 ##' @importFrom purrr transpose
 ##' @keywords internal
-create_stan_params <- function(params) {
+create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
+                               horizon = NA_integer_) {
   tparams <- transpose(params)
   ## set IDs of any parameters that is NULL to 0 and remove
   null_params <- vapply(tparams$dist, is.null, logical(1))
@@ -1129,6 +1049,12 @@ create_stan_params <- function(params) {
     params <- params[!null_params]
     tparams <- transpose(params)
   }
+
+  ## a time-varying parameter is estimated as the level of its state, with
+  ## the state's hyperparameters appended as parameters
+  states <- create_state_data(params, seeding_time, t, horizon)
+  params <- states$params
+  tparams <- transpose(params)
 
   ## initialise variables
   params_fixed_lookup <- rep(0L, length(params))
@@ -1182,12 +1108,21 @@ create_stan_params <- function(params) {
     prior_dist_params <- numeric(0)
   }
 
+  ## when a state's prior is on its initial value, the model applies the
+  ## prior of its level there instead
+  params_skip_state_init_prior <- rep(0L, length(params) - sum(fixed))
+  init_prior_ids <- states$data$state_param_id[
+    states$data$state_prior_on == 1
+  ]
+  params_skip_state_init_prior[params_variable_lookup[init_prior_ids]] <- 1L
+
   ## extract distributions and parameters
   ret <- list(
     n_params_variable = length(params) - sum(fixed),
     n_params_fixed = sum(fixed),
     params_lower = array(params_lower),
     params_upper = array(params_upper),
+    params_skip_state_init_prior = array(params_skip_state_init_prior),
     params_fixed_lookup = array(params_fixed_lookup),
     params_variable_lookup = array(params_variable_lookup),
     params_value = array(vapply(
@@ -1197,11 +1132,170 @@ create_stan_params <- function(params) {
     prior_dist_params_length = sum(prior_dist_params_lengths),
     prior_dist_params = array(prior_dist_params)
   )
+  ret$trajectory_param_id <- array(
+    which(vapply(params, function(p) isTRUE(p$trajectory), logical(1)))
+  )
   ids <- seq_along(params)
   if (length(ids) > 0) {
     names(ids) <- paste("param_id", tparams$name, sep = "_")
   }
-  c(ret, as.list(ids), as.list(null_ids))
+  c(ret, states$data, as.list(ids), as.list(null_ids))
+}
+
+#' Create the stan data of the time-varying states
+#'
+#' A parameter whose distribution is a `<state_spec>` (see [new_state()])
+#' varies over time. Its level keeps the prior of the state, and the
+#' hyperparameters of the state's components become parameters of their own,
+#' appended after the existing ones: the step standard deviation of a random
+#' walk (`bp_sd`), and the magnitude (`alpha`) and lengthscale (`rho`) of a
+#' Gaussian process.
+#'
+#' @param params A list of `<EpiNow2.params>` without `NULL` distributions, so
+#'   that positions match the stan parameter ids.
+#' @inheritParams create_stan_params
+#' @return A list with `params`, in which each state is replaced by its prior
+#'   and followed by the hyperparameters, and `data`, the stan data describing
+#'   the states.
+#' @keywords internal
+create_state_data <- function(params, seeding_time, t, horizon) {
+  out <- list(
+    n_states = 0L, state_param_id = integer(0), state_link = integer(0),
+    state_prior_on = integer(0), state_total = integer(0),
+    state_n_free = integer(0), state_n_centre = integer(0),
+    state_comp_n = integer(0),
+    n_components = 0L, comp_type = integer(0), comp_pos = integer(0),
+    comp_diff = integer(0),
+    n_rw_components = 0L, rw_sd_id = integer(0), rw_n_free = integer(0),
+    n_rw_knots = 0L, rw_knots_n = integer(0), rw_knots = integer(0),
+    n_gp_components = 0L, gp_alpha_id = integer(0), gp_rho_id = integer(0),
+    gp_n_free = integer(0), gp_diff = integer(0), gp_M = integer(0),
+    gp_boundary_scale = numeric(0), gp_kernel = integer(0),
+    gp_nu = numeric(0), gp_w0 = numeric(0)
+  )
+  hyper_params <- list()
+  for (i in seq_along(params)) {
+    state <- params[[i]]$dist
+    if (!is_state_spec(state)) {
+      next
+    }
+    name <- params[[i]]$name
+    if (!isTRUE(params[[i]]$trajectory)) {
+      cli_abort(c(
+        "!" = "Time-varying {.var {name}} is not supported by this model."
+      ))
+    }
+    if (state$prior_on == "initial" &&
+          get_distribution(state$prior) == "fixed") {
+      cli_abort(c(
+        "!" = "The prior of {.var {name}} cannot be fixed when it varies
+        over time."
+      ))
+    }
+    params[[i]]$dist <- state$prior
+    span <- state_window(
+      state$future, spans_seeding = name == "I", seeding_time, t, horizon
+    )
+    out$n_states <- out$n_states + 1L
+    out$state_param_id <- c(out$state_param_id, i)
+    out$state_link <- c(out$state_link, 0L) # log
+    out$state_prior_on <- c(
+      out$state_prior_on, as.integer(state$prior_on == "initial")
+    )
+    out$state_total <- c(out$state_total, span$total)
+    out$state_n_free <- c(out$state_n_free, span$n_free)
+    out$state_n_centre <- c(out$state_n_centre, span$n_centre)
+    out$state_comp_n <- c(out$state_comp_n, length(state$components))
+
+    for (comp in state$components) {
+      first_id <- length(params) + length(hyper_params) + 1L
+      out$n_components <- out$n_components + 1L
+      out$comp_diff <- c(out$comp_diff, comp$diff)
+      if (comp$type == "rw") {
+        out$n_rw_components <- out$n_rw_components + 1L
+        out$comp_type <- c(out$comp_type, 0L)
+        out$comp_pos <- c(out$comp_pos, out$n_rw_components)
+        kept_knots <- comp$knots[comp$knots <= span$n_free]
+        out$rw_sd_id <- c(out$rw_sd_id, first_id)
+        out$rw_n_free <- c(out$rw_n_free, span$n_free)
+        out$rw_knots_n <- c(out$rw_knots_n, length(kept_knots))
+        out$rw_knots <- c(out$rw_knots, kept_knots)
+        hyper_params <- c(
+          hyper_params, list(make_param("bp_sd", comp$sd, lower_bound = 0))
+        )
+      } else {
+        gp <- comp$gp
+        gp_type <- gp_kernel_type(gp$kernel)
+        n_points <- span$n_free - comp$diff
+        if (n_points < 2) {
+          cli_abort(c(
+            "!" = "The Gaussian process on {.var {name}} has fewer than two
+            time points to vary over.",
+            "i" = "Check the {.arg future} setting."
+          ))
+        }
+        basis <- gp_basis_settings(gp, n_points, gp_type)
+        out$n_gp_components <- out$n_gp_components + 1L
+        out$comp_type <- c(out$comp_type, 1L)
+        out$comp_pos <- c(out$comp_pos, out$n_gp_components)
+        out$gp_alpha_id <- c(out$gp_alpha_id, first_id)
+        out$gp_rho_id <- c(out$gp_rho_id, first_id + 1L)
+        out$gp_n_free <- c(out$gp_n_free, span$n_free)
+        out$gp_diff <- c(out$gp_diff, comp$diff)
+        out$gp_M <- c(out$gp_M, as.integer(basis$M))
+        out$gp_boundary_scale <- c(out$gp_boundary_scale, basis$L)
+        out$gp_kernel <- c(out$gp_kernel, gp_type)
+        out$gp_nu <- c(out$gp_nu, gp$matern_order)
+        out$gp_w0 <- c(out$gp_w0, gp$w0)
+        hyper_params <- c(hyper_params, list(
+          make_param("alpha", gp$alpha, lower_bound = 0),
+          make_param("rho", gp$ls, lower_bound = 0)
+        ))
+      }
+    }
+  }
+  out$n_rw_knots <- length(out$rw_knots)
+  ## stan expects arrays even of length one
+  counts <- startsWith(names(out), "n_")
+  out[!counts] <- lapply(out[!counts], array)
+  list(params = c(params, hyper_params), data = out)
+}
+
+#' Windows over which a state varies and is centred
+#'
+#' @param future The `future` setting of the state (see [new_state()]).
+#' @param spans_seeding Logical, whether the state spans the seeding period
+#'   (as latent infections do) or only the observed period and forecast
+#'   horizon.
+#' @inheritParams create_stan_params
+#' @return A list with the trajectory length (`total`), the free window over
+#'   which the state varies before holding its last value (`n_free`), and the
+#'   window over which components on first differences are centred
+#'   (`n_centre`): the observation window, or the free window if that ends
+#'   earlier.
+#' @keywords internal
+state_window <- function(future, spans_seeding, seeding_time, t, horizon) {
+  total <- if (spans_seeding) t else t - seeding_time
+  future_rt <- create_future_rt(future, delay = seeding_time)
+  n_free <- if (future_rt$fixed) {
+    min(total, max(1, total - horizon + future_rt$from))
+  } else {
+    total
+  }
+  list(
+    total = as.integer(total), n_free = as.integer(n_free),
+    n_centre = as.integer(min(total - horizon, n_free))
+  )
+}
+
+#' Kernel type of a Gaussian process as used in the Stan model
+#'
+#' @param kernel Character, the kernel set in [gp_opts()].
+#' @return An integer: 0 for squared exponential, 1 for periodic, and 2 for
+#'   Matern (including Ornstein-Uhlenbeck).
+#' @keywords internal
+gp_kernel_type <- function(kernel) {
+  fcase(kernel == "se", 0L, kernel == "periodic", 1L, default = 2L)
 }
 
 #' Create summary output from infection estimation objects
