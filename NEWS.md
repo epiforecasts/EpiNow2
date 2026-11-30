@@ -10,6 +10,7 @@
 ## Model changes
 
 - The reproduction number and the back-calculation Gaussian process are now built by one shared implementation of time-varying quantities in the Stan model, combining a Gaussian process and random walk steps at breakpoints on a common level. Results are unchanged, but the raw Stan parameters behind them have new names (`eta`, `bp_effects` and `R_mean` are now `state_gp_eta`, `state_rw_steps` and part of `params`, and `noise` is only saved for the back-calculation model), and the standard deviation of the breakpoint effects is reported as `bp_sd`.
+- Breakpoints supplied in the data that fall after the point from which `rt_opts(future = )` holds Rt constant are now ignored, as they already were for a random walk set with `rw`.
 - `convolve_with_rev_pmf()` is now implemented in C++ with a hand-written gradient. Models compiled from `inst/stan` outside the package need the header from the new `epinow2_stan_header()`. `expose_stan_fns()` now includes this header and allows undefined Stan functions.
 - The renewal loop in `generate_infections()` is now `renewal_infections()`, implemented in C++ with a hand-written gradient.
 - `R_to_r()` is now implemented in C++ with a gradient from the implicit function theorem.

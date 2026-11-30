@@ -820,6 +820,20 @@ test_that("estimate_infections builds the Rt state from the Rt settings", {
   )$data
   expect_identical(state_components(no_bp, "R")$type, 1L)
 
+  # a breakpoint after the point Rt is held from has no effect, as with `rw`
+  late_bp <- data.table::copy(reported_cases)
+  late_bp[, breakpoint := as.integer(date == max(date) - 2)]
+  expect_identical(
+    as.integer(capture_stan_data(data = late_bp)$data$rw_knots_n), 1L
+  )
+  expect_identical(
+    as.integer(
+      capture_stan_data(data = late_bp, rt = rt_opts(future = -7))$data$
+        rw_knots_n
+    ),
+    0L
+  )
+
   project <- capture_stan_data(rt = rt_opts(future = "project"))$data
   expect_identical(
     state_components(project, "R")$future, as.integer(project$horizon)
