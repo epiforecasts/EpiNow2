@@ -110,6 +110,19 @@ test_that("create_rt_data ignores breakpoints after Rt is held", {
   expect_equal(only_late$bp_n, 0)
 })
 
+test_that("create_rt_data holds Rt from the start when future precedes the data", {
+  breakpoints <- c(0, 1, rep(0, 8))
+  for (args in list(
+    list(rt_opts(future = -10)),
+    list(rt_opts(future = -3), horizon = 7),
+    list(rt_opts(future = -12, rw = 2))
+  )) {
+    held <- do.call(create_rt_data, c(args, list(breakpoints = breakpoints)))
+    expect_equal(held$breakpoints, rep(1, 10))
+    expect_equal(held$bp_n, 0)
+  }
+})
+
 test_that("create_rt_data warns when fixed population is smaller than cumulative cases", {
   data <- data.table::data.table(
     date = seq.Date(as.Date("2020-01-01"), by = "day", length.out = 10),
