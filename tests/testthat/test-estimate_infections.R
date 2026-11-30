@@ -826,13 +826,12 @@ test_that("estimate_infections builds the Rt state from the Rt settings", {
   expect_identical(
     as.integer(capture_stan_data(data = late_bp)$data$rw_knots_n), 1L
   )
-  expect_identical(
-    as.integer(
-      capture_stan_data(data = late_bp, rt = rt_opts(future = -7))$data$
-        rw_knots_n
-    ),
-    0L
-  )
+  held_bp <- capture_stan_data(
+    data = late_bp, rt = rt_opts(future = -7)
+  )$data
+  expect_identical(as.integer(held_bp$n_rw_components), 0L)
+  expect_identical(state_components(held_bp, "R")$type, 1L)
+  expect_null(held_bp$param_id_bp_sd)
 
   project <- capture_stan_data(rt = rt_opts(future = "project"))$data
   expect_identical(

@@ -1196,6 +1196,15 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     span <- state_window(
       state$future, spans_seeding = name == "I", seeding_time, t, horizon
     )
+    ## knots after the free window would step a held state and are dropped
+    ## below; a random walk left without any has nothing to estimate
+    state$components <- Filter(
+      function(comp) comp$type != "rw" || any(comp$knots <= span$n_free),
+      state$components
+    )
+    if (length(state$components) == 0) {
+      next
+    }
     out$n_states <- out$n_states + 1L
     out$state_param_id <- c(out$state_param_id, i)
     out$state_link <- c(out$state_link, 0L) # log
