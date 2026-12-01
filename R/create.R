@@ -292,17 +292,17 @@ rt_state_spec <- function(rt, gp, breakpoints) {
 #' Build the time-varying state of latent infections for back-calculation
 #'
 #' @param gp A `<gp_opts>` object, or `NULL` for no Gaussian process.
-#' @return The internal state specification: a stationary Gaussian process on
-#'   the log scale around a level of one, over the whole time series and
-#'   forecast horizon, or `NULL` when `gp` is `NULL` (infections are then the
-#'   shifted reported cases themselves).
+#' @return The internal state specification: the log scaling of the shifted
+#'   reported cases, a stationary Gaussian process around zero over the whole
+#'   time series and forecast horizon, or `NULL` when `gp` is `NULL`
+#'   (infections are then the shifted reported cases themselves).
 #' @keywords internal
 backcalc_state_spec <- function(gp) {
   if (is.null(gp)) {
     return(NULL)
   }
   new_state(
-    Fixed(1), prior_on = "mean",
+    Fixed(0), prior_on = "mean", link = "identity",
     components = list(gp_component(gp, diff = FALSE)), future = "project"
   )
 }
@@ -1211,7 +1211,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     }
     out$n_states <- out$n_states + 1L
     out$state_param_id <- c(out$state_param_id, i)
-    out$state_link <- c(out$state_link, 0L) # log
+    out$state_link <- c(out$state_link, as.integer(state$link == "identity"))
     out$state_prior_on <- c(
       out$state_prior_on, as.integer(state$prior_on == "initial")
     )

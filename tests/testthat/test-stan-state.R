@@ -30,6 +30,14 @@ test_that("assemble_state subtracts the centring shift from the level", {
   expect_equal(log(traj), log(2) + dev - mean(dev[1:3]))
 })
 
+test_that("assemble_state adds to the level with an identity link", {
+  dev <- c(0, 0.2, -0.5)
+  traj <- assemble_state(
+    level = 0.3, dev = dev, shift = 0.1, link = 1, seg = c(1:3, 3L)
+  )
+  expect_equal(traj, 0.3 - 0.1 + dev[c(1:3, 3)])
+})
+
 test_that("assemble_state spreads each run over its time points", {
   # a random walk with knots at 3 and 5: three runs, the last held
   dev <- c(0, 0.4, -0.1)

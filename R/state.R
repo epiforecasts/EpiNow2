@@ -8,6 +8,8 @@
 #' @param prior A `<dist_spec>` giving the prior of the state.
 #' @param prior_on Character, where `prior` applies: `"mean"` (the level) or
 #'   `"initial"` (the initial value of the trajectory).
+#' @param link Character, the scale on which the components add: `"log"` or
+#'   `"identity"`.
 #' @param components A list of components, each built by [gp_component()] or
 #'   [rw_component()].
 #' @param future What the trajectory does over the forecast horizon, as in
@@ -16,10 +18,12 @@
 #' @return A `<state_spec>` object.
 #' @keywords internal
 new_state <- function(prior, prior_on = c("mean", "initial"),
-                      components = list(), future = "latest") {
+                      components = list(), future = "latest",
+                      link = c("log", "identity")) {
   state <- list(
     prior = prior,
     prior_on = arg_match(prior_on),
+    link = arg_match(link),
     future = future,
     components = components
   )

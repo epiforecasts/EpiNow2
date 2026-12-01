@@ -4,7 +4,7 @@
 // by id.
 int<lower = 0> n_states;
 array[n_states] int<lower = 1> state_param_id; // parameter id of each state
-array[n_states] int<lower = 0> state_link; // 0 = log
+array[n_states] int<lower = 0, upper = 1> state_link; // 0 = log, 1 = identity
 // 1 if the prior of the state's parameter applies to its initial value, 0 if
 // it applies to its level
 array[n_states] int<lower = 0, upper = 1> state_prior_on;

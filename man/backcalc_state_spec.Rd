@@ -10,10 +10,10 @@ backcalc_state_spec(gp)
 \item{gp}{A \verb{<gp_opts>} object, or \code{NULL} for no Gaussian process.}
 }
 \value{
-The internal state specification: a stationary Gaussian process on
-the log scale around a level of one, over the whole time series and
-forecast horizon, or \code{NULL} when \code{gp} is \code{NULL} (infections are then the
-shifted reported cases themselves).
+The internal state specification: the log scaling of the shifted
+reported cases, a stationary Gaussian process around zero over the whole
+time series and forecast horizon, or \code{NULL} when \code{gp} is \code{NULL}
+(infections are then the shifted reported cases themselves).
 }
 \description{
 Build the time-varying state of latent infections for back-calculation

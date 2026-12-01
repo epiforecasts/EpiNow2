@@ -142,10 +142,11 @@ transformed parameters {
         states, state_param_id, state_offset
       );
     } else {
-      // without a state the shifted cases are not scaled
-      noise = log(state_slice(
-        param_id_I, t, 1, states, state_param_id, state_offset
-      ));
+      // the log scaling of the shifted cases; without a state they are not
+      // scaled
+      noise = state_slice(
+        param_id_I, t, 0, states, state_param_id, state_offset
+      );
     }
   }
 

@@ -123,10 +123,11 @@ test_that("rt_state_spec returns the prior when Rt is constant", {
   )
 })
 
-test_that("backcalc_state_spec is a stationary GP around a fixed level", {
+test_that("backcalc_state_spec is a stationary GP around zero", {
   spec <- backcalc_state_spec(gp_opts())
   expect_identical(spec$prior_on, "mean")
-  expect_identical(spec$prior, Fixed(1))
+  expect_identical(spec$prior, Fixed(0))
+  expect_identical(spec$link, "identity")
   expect_identical(spec$future, "project")
   expect_identical(spec$components[[1]]$diff, 0L)
   expect_null(backcalc_state_spec(NULL))

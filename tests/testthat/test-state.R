@@ -15,6 +15,7 @@ test_that("new_state builds a state specification", {
   expect_s3_class(spec, "state_spec")
   expect_true(is_state_spec(spec))
   expect_identical(spec$prior_on, "initial")
+  expect_identical(spec$link, "log")
   expect_identical(spec$future, "latest")
   expect_length(spec$components, 1)
   expect_false(is_state_spec(LogNormal(mean = 1, sd = 0.5)))
@@ -75,6 +76,15 @@ test_that("create_stan_params emits Gaussian process state data", {
   expect_identical(out$gp_rho_id, array(3L))
   expect_identical(out$param_id_alpha, 2L)
   expect_identical(out$param_id_rho, 3L)
+})
+
+test_that("create_stan_params emits the link of each state", {
+  out <- stan_params(state_params(
+    "R", new_state(
+      Fixed(0), link = "identity", components = list(gp(diff = FALSE))
+    )
+  ))
+  expect_identical(out$state_link, array(1L))
 })
 
 test_that("create_stan_params emits a composed GP and random walk state", {

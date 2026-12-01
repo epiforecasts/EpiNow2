@@ -11,7 +11,7 @@
  * @param state_level Level of each state on the natural scale
  * @param state_prior_on 1 if a state's prior is on its initial value
  * @param state_param_id Parameter id of each state
- * @param state_link Link of each state (0 = log)
+ * @param state_link Link of each state (0 = log, 1 = identity)
  * @param params_variable_lookup Position of each parameter among the
  *   estimated parameters
  * @param prior_dist Prior distribution of each estimated parameter

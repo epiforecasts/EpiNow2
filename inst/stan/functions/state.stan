@@ -97,7 +97,7 @@ vector spread_runs(vector x, array[] int seg) {
  * @param level Level on the natural scale
  * @param dev Summed link-scale deviation, one value per run
  * @param shift Centring shift, subtracted from the level on the link scale
- * @param link Link function (0 = log)
+ * @param link Link function (0 = log, 1 = identity)
  * @param seg Run of each time point of the trajectory
  * @return A vector of length `num_elements(seg)` on the natural scale
  *
@@ -237,7 +237,7 @@ vector centring_weights(array[] int state_total, array[] int state_n_centre,
  * @param state_comp_n Number of components of each state
  * @param state_seg_n Number of runs of each state
  * @param state_seg Run of each time point, stacked by state
- * @param state_link Link of each state (0 = log)
+ * @param state_link Link of each state (0 = log, 1 = identity)
  * @return The trajectory of each state, stacked
  *
  * @ingroup estimates_smoothing

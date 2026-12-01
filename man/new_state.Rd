@@ -8,7 +8,8 @@ new_state(
   prior,
   prior_on = c("mean", "initial"),
   components = list(),
-  future = "latest"
+  future = "latest",
+  link = c("log", "identity")
 )
 }
 \arguments{
@@ -23,6 +24,9 @@ new_state(
 \item{future}{What the trajectory does over the forecast horizon, as in
 \code{\link[=rt_opts]{rt_opts()}}: \code{"latest"}, \code{"project"}, \code{"estimate"}, or an integer giving
 the time point, relative to the end of the data, from which it is held.}
+
+\item{link}{Character, the scale on which the components add: \code{"log"} or
+\code{"identity"}.}
 }
 \value{
 A \verb{<state_spec>} object.
