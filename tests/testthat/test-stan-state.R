@@ -12,11 +12,6 @@ test_that("gp_noise_points has one fewer point for a differenced GP", {
   expect_equal(gp_noise_points(10, 1), 9)
 })
 
-test_that("centring_shift is the mean over the centring window", {
-  dev <- c(0.5, -0.1, 0.3, 2, 4)
-  expect_equal(centring_shift(dev, 3), mean(dev[1:3]))
-})
-
 test_that("assemble_state holds the last value beyond the free window", {
   dev <- seq(0, 0.9, by = 0.1)
   traj <- assemble_state(
@@ -30,7 +25,7 @@ test_that("assemble_state holds the last value beyond the free window", {
 test_that("assemble_state subtracts the centring shift from the level", {
   dev <- c(0, 0.2, 0.5, 0.1)
   traj <- assemble_state(
-    level = 2, dev = dev, shift = centring_shift(dev, 3), link = 0, seg = 1:4
+    level = 2, dev = dev, shift = mean(dev[1:3]), link = 0, seg = 1:4
   )
   expect_equal(log(traj), log(2) + dev - mean(dev[1:3]))
 })
@@ -43,6 +38,18 @@ test_that("assemble_state spreads each run over its time points", {
     seg = c(1L, 1L, 2L, 2L, 3L, 3L, 3L)
   )
   expect_equal(traj, 1.5 * exp(dev[c(1, 1, 2, 2, 3, 3, 3)] - 0.1))
+})
+
+test_that("run_values reads consecutive positions as a slice", {
+  values <- c(10, 20, 30, 40)
+  expect_equal(run_values(values, 2:4), c(20, 30, 40))
+  # a random walk level repeated over several runs is gathered
+  expect_equal(run_values(values, c(1L, 1L, 2L)), c(10, 10, 20))
+})
+
+test_that("spread_runs holds the last run or gathers each time point", {
+  expect_equal(spread_runs(c(1, 2, 3), c(1:3, 3L, 3L)), c(1, 2, 3, 3, 3))
+  expect_equal(spread_runs(c(1, 2), c(1L, 1L, 2L, 2L)), c(1, 1, 2, 2))
 })
 
 test_that("gp_dev_basis is the basis itself for a GP on the level", {
@@ -121,6 +128,17 @@ test_that("gp_devs halves M for the periodic kernel's doubled coefficients", {
   expect_equal(devs, as.vector(expected))
 })
 
+test_that("centring_weights spread the centring window over the runs", {
+  # a random walk with runs of 2, 2 and 3 time points centred over 5 of them,
+  # and a Gaussian process with a run per free time point centred over 3
+  weights <- centring_weights(
+    state_total = c(7L, 6L), state_n_centre = c(5L, 3L),
+    state_seg_n = c(3L, 4L),
+    state_seg = c(1L, 1L, 2L, 2L, 3L, 3L, 3L, 1:4, 4L, 4L)
+  )
+  expect_equal(weights, c(2 / 5, 2 / 5, 1 / 5, 1 / 3, 1 / 3, 1 / 3, 0))
+})
+
 test_that("get_all_states sums components and centres differenced ones", {
   # state 1: a stationary and a differenced Gaussian process; state 2: a random
   # walk stepping at time 3 of its 3-day free window, held over the 2 time
@@ -131,9 +149,12 @@ test_that("get_all_states sums components and centres differenced ones", {
     state_level = c(2, 1.5),
     comp_values = c(0, 0.3, stationary, differenced),
     comp_run_value = c(3:6, 7:10, 1L, 2L), comp_diff = c(0L, 1L, 1L),
+    run_weight = centring_weights(
+      c(4L, 5L), c(3L, 3L), c(4L, 2L), c(1:4, 1L, 1L, 2L, 2L, 2L)
+    ),
     state_total = c(4L, 5L), state_comp_n = c(2L, 1L),
-    state_n_centre = c(3L, 3L), state_seg_n = c(4L, 2L),
-    state_seg = c(1:4, 1L, 1L, 2L, 2L, 2L), state_link = c(0L, 0L)
+    state_seg_n = c(4L, 2L), state_seg = c(1:4, 1L, 1L, 2L, 2L, 2L),
+    state_link = c(0L, 0L)
   )
   rw <- c(0, 0, 0.3)
   expect_equal(
@@ -152,8 +173,9 @@ test_that("get_all_states adds random walks that step at different times", {
   states <- get_all_states(
     state_level = 2, comp_values = c(0, 0.2, 0, -0.1),
     comp_run_value = c(1L, 2L, 2L, 3L, 3L, 4L), comp_diff = c(1L, 1L),
-    state_total = 4L, state_comp_n = 2L, state_n_centre = 3L,
-    state_seg_n = 3L, state_seg = c(1L, 2L, 3L, 3L), state_link = 0L
+    run_weight = centring_weights(4L, 3L, 3L, c(1L, 2L, 3L, 3L)),
+    state_total = 4L, state_comp_n = 2L, state_seg_n = 3L,
+    state_seg = c(1L, 2L, 3L, 3L), state_link = 0L
   )
   expect_equal(states, 2 * exp(a + b - mean(a[1:3]) - mean(b[1:3])))
 })

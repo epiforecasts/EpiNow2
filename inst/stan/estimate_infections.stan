@@ -51,9 +51,12 @@ transformed data {
   }
 
   // time-varying states (see functions/state.stan): where each state sits in
-  // the stacked trajectories, and the Gaussian process bases, which depend on
-  // data only
+  // the stacked trajectories, the centring weight of each of its runs, and
+  // the Gaussian process bases, which depend on data only
   array[n_states] int state_offset = ragged_offsets(state_total);
+  vector[sum(state_seg_n)] state_run_weight = centring_weights(
+    state_total, state_n_centre, state_seg_n, state_seg
+  );
   array[n_gp_components] int gp_n_coef = gp_coefficients(gp_kernel, gp_M);
   matrix[sum(gp_n_free), sum(gp_n_coef)] gp_basis = build_gp_basis(
     gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_w0
@@ -124,7 +127,7 @@ transformed parameters {
           gp_diff, gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
         )
       ),
-      comp_run_value, comp_diff, state_total, state_comp_n, state_n_centre,
+      comp_run_value, comp_diff, state_run_weight, state_total, state_comp_n,
       state_seg_n, state_seg, state_link
     );
     state_init = state_initial_values(states, state_offset);

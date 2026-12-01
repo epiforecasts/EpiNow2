@@ -44,19 +44,46 @@ int gp_noise_points(int n_free, int diff) {
 }
 
 /**
- * Centring shift of a deviation
+ * Values of a component at the runs of its state
  *
- * `sum() / n` is used rather than `mean()` as `sum()` is a single autodiff
- * node.
+ * The positions are consecutive for a Gaussian process, and for a random walk
+ * whose knots start its state's runs, and are then read as one slice, which
+ * is faster than gathering them one by one.
  *
- * @param dev Link-scale deviation
- * @param n_centre Leading window to centre over
- * @return The mean of the first `n_centre` elements of `dev`
+ * @param values Values of all components
+ * @param pos Position in `values` of the component's value at each run, in
+ *   increasing order
+ * @return The component's value at each run
  *
  * @ingroup estimates_smoothing
  */
-real centring_shift(vector dev, int n_centre) {
-  return sum(dev[1:n_centre]) / n_centre;
+vector run_values(vector values, array[] int pos) {
+  int n = num_elements(pos);
+  if (pos[n] - pos[1] == n - 1) {
+    return segment(values, pos[1], n);
+  }
+  return values[pos];
+}
+
+/**
+ * Values at each time point from values over runs
+ *
+ * When each of the first runs is a single time point and the last run holds
+ * over the rest, as for a state with a Gaussian process, the last value is
+ * repeated, which is faster than gathering every time point.
+ *
+ * @param x Value at each run
+ * @param seg Run of each time point, in increasing order
+ * @return The value at each time point
+ *
+ * @ingroup estimates_smoothing
+ */
+vector spread_runs(vector x, array[] int seg) {
+  int n = num_elements(x);
+  if (seg[n] == n) {
+    return append_row(x, rep_vector(x[n], num_elements(seg) - n));
+  }
+  return x[seg];
 }
 
 /**
@@ -83,7 +110,7 @@ vector assemble_state(real level, vector dev, real shift, int link,
   if (link == 0) {
     x = exp(x);
   }
-  return x[seg];
+  return spread_runs(x, seg);
 }
 
 /**
@@ -158,6 +185,37 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
 }
 
 /**
+ * Centring weight of each run of each state
+ *
+ * A component on first differences is centred by subtracting its mean over
+ * the first `n_centre` time points of its state. Its value is constant over
+ * each run, so that mean is a weighted sum over runs, each weighted by the
+ * share of those time points that falls into it.
+ *
+ * @param state_total Trajectory length of each state
+ * @param state_n_centre Centring window of each state
+ * @param state_seg_n Number of runs of each state
+ * @param state_seg Run of each time point, stacked by state
+ * @return The weight of each run, stacked by state
+ *
+ * @ingroup estimates_smoothing
+ */
+vector centring_weights(array[] int state_total, array[] int state_n_centre,
+                        array[] int state_seg_n, array[] int state_seg) {
+  vector[sum(state_seg_n)] weight = rep_vector(0, sum(state_seg_n));
+  int pos = 0;
+  int run_pos = 0;
+  for (s in 1:num_elements(state_total)) {
+    for (i in 1:state_n_centre[s]) {
+      weight[run_pos + state_seg[pos + i]] += 1.0 / state_n_centre[s];
+    }
+    pos += state_total[s];
+    run_pos += state_seg_n[s];
+  }
+  return weight;
+}
+
+/**
  * Trajectories of all states, stacked
  *
  * Each state is its level plus the sum of its components' values at each of
@@ -174,9 +232,9 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
  * @param comp_run_value Position in `comp_values` of each component's value at
  *   each run of its state, stacked
  * @param comp_diff 1 if a component acts on first differences
+ * @param run_weight Centring weight of each run (see `centring_weights()`)
  * @param state_total Trajectory length of each state
  * @param state_comp_n Number of components of each state
- * @param state_n_centre Centring window of each state
  * @param state_seg_n Number of runs of each state
  * @param state_seg Run of each time point, stacked by state
  * @param state_link Link of each state (0 = log)
@@ -186,35 +244,47 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
  */
 vector get_all_states(vector state_level, vector comp_values,
                       array[] int comp_run_value, array[] int comp_diff,
-                      array[] int state_total, array[] int state_comp_n,
-                      array[] int state_n_centre, array[] int state_seg_n,
+                      vector run_weight, array[] int state_total,
+                      array[] int state_comp_n, array[] int state_seg_n,
                       array[] int state_seg, array[] int state_link) {
   vector[sum(state_total)] states;
   int pos = 0; // position in the stacked trajectories
+  int run_pos = 0; // position in the stacked runs
+  int value_pos = 0; // position in comp_run_value
   int c = 0; // component
-  int run_pos = 0; // position in comp_run_value
   for (s in 1:num_elements(state_total)) {
     int t = state_total[s];
     int n_runs = state_seg_n[s];
-    // integer arrays are sliced by range rather than with segment(), which
-    // copies element by element
-    array[t] int seg = state_seg[(pos + 1):(pos + t)];
-    vector[n_runs] dev = rep_vector(0, n_runs);
+    vector[n_runs] dev;
     real shift = 0;
     for (k in 1:state_comp_n[s]) {
       c += 1;
-      vector[n_runs] value =
-        comp_values[comp_run_value[(run_pos + 1):(run_pos + n_runs)]];
-      dev += value;
-      if (comp_diff[c] == 1) {
-        shift += centring_shift(value[seg], state_n_centre[s]);
+      vector[n_runs] value = run_values(
+        comp_values, comp_run_value[(value_pos + 1):(value_pos + n_runs)]
+      );
+      // starting from the first component rather than from zero saves an
+      // autodiff variable per run
+      if (k == 1) {
+        dev = value;
+      } else {
+        dev += value;
       }
-      run_pos += n_runs;
+      if (comp_diff[c] == 1) {
+        // the weights are passed as a slice rather than stored, which would
+        // make them autodiff variables
+        shift += dot_product(
+          value, run_weight[(run_pos + 1):(run_pos + n_runs)]
+        );
+      }
+      value_pos += n_runs;
     }
+    // integer arrays are sliced by range rather than with segment(), which
+    // copies element by element
     states[(pos + 1):(pos + t)] = assemble_state(
-      state_level[s], dev, shift, state_link[s], seg
+      state_level[s], dev, shift, state_link[s], state_seg[(pos + 1):(pos + t)]
     );
     pos += t;
+    run_pos += n_runs;
   }
   return states;
 }
