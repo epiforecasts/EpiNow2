@@ -14,6 +14,7 @@ S3method(get_predictions,estimate_truncation)
 S3method(get_predictions,forecast_infections)
 S3method(get_predictions,forecast_secondary)
 S3method(get_samples,epinow)
+S3method(get_samples,estimate_dist)
 S3method(get_samples,estimate_infections)
 S3method(get_samples,estimate_secondary)
 S3method(get_samples,estimate_truncation)
@@ -65,6 +66,7 @@ export(discretize)
 export(dist_fit)
 export(epinow)
 export(epinow2_cmdstan_model)
+export(epinow2_stan_header)
 export(estimate_delay)
 export(estimate_dist)
 export(estimate_infections)
@@ -278,9 +280,6 @@ importFrom(stats,
   pgamma,
   plnorm,
   pnorm,
-  qgamma,
-  qlnorm,
-  qnorm,
   quantile,
   quasipoisson,
   rexp,

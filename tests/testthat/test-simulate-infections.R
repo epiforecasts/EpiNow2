@@ -56,6 +56,18 @@ test_that("simulate_infections works as expected with additional parameters", {
   set.seed(Sys.time())
 })
 
+test_that("simulate_infections works with susceptible depletion", {
+  set.seed(123)
+  sim <- test_simulate_infections(
+    generation_time = gt_opts(fix_parameters(example_generation_time)),
+    pop = Fixed(20000),
+    pop_period = "all"
+  )
+  infections <- sim[sim$variable == "infections", ]
+  expect_snapshot_output(infections)
+  set.seed(Sys.time())
+})
+
 test_that("simulate_infections fails with uncertain parameters", {
   expect_error(
     test_simulate_infections(
@@ -77,5 +89,15 @@ test_that("simulate_infections fails with uncertain parameters", {
       delays = delay_opts(example_incubation_period)
     ),
     "uncertain"
+  )
+})
+
+test_that("simulate_infections fails with a mismatched day_of_week_effect", {
+  expect_error(
+    test_simulate_infections(
+      generation_time = gt_opts(Fixed(1)),
+      day_of_week_effect = c(2, 1, 1)
+    ),
+    "length"
   )
 })

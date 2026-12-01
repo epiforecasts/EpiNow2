@@ -27,13 +27,16 @@
 #' respectively on the log scale).
 #'
 #' @param data A `<data.frame>` containing the `date` of report and both
-#' `primary` and `secondary` reports. Optionally this can also have a logical
-#' `accumulate` column which indicates whether data should be added to the
-#' next data point. This is useful when modelling e.g. weekly incidence data.
-#' See also the [fill_missing()] function which helps add the `accumulate`
-#' column with the desired properties when dealing with non-daily data. If any
-#' accumulation is done this happens after truncation as specified by the
-#' `truncation` argument.
+#' `primary` and `secondary` reports. `primary` and `secondary` must be
+#' non-negative numeric, and `date` must be in date format with no missing
+#' (`NA`) entries; data that does not meet these requirements is rejected
+#' with an informative error before model fitting starts. Optionally this
+#' can also have a logical `accumulate` column which indicates whether data
+#' should be added to the next data point. This is useful when modelling
+#' e.g. weekly incidence data. See also the [fill_missing()] function which
+#' helps add the `accumulate` column with the desired properties when dealing
+#' with non-daily data. If any accumulation is done this happens after
+#' truncation as specified by the `truncation` argument.
 #'
 #' @param model A compiled stan model to override the default model. May be
 #' useful for package developers or those developing extensions.
@@ -45,7 +48,8 @@
 #'
 #' @param burn_in Integer, defaults to 14 days. The number of data points to
 #' use for estimation but not to fit to at the beginning of the time series.
-#' This must be less than the number of observations.
+#' This must be less than the number of observations in `data`; a `burn_in`
+#' greater than or equal to `nrow(data)` is rejected with an error.
 #'
 #' @param weigh_delay_priors Logical. If TRUE, all delay distribution priors
 #' will be weighted by the number of observation data points, in doing so
@@ -239,29 +243,20 @@ estimate_secondary <- function(data,
     priors = priors, verbose = verbose
   )
 
-  # initial conditions (from estimate_infections)
-  inits <- create_initial_conditions(
-    c(stan_data, list(estimate_r = 0, fixed = 1, bp_n = 0)), params
+  fit <- fit_estimate_model(
+    stan = stan,
+    data = stan_data,
+    init = create_initial_conditions(stan_data, params),
+    model = "estimate_secondary",
+    time_points = stan_data$t
   )
-  # fit
-  stan_ <- create_stan_args(
-    stan = stan, data = stan_data, init = inits, model = "estimate_secondary"
-  )
 
-  # Warn if truncation distribution is longer than observed time
-  check_truncation_length(stan_, time_points = stan_data$t)
-
-  fit <- fit_model(stan_, id = "estimate_secondary")
-
-  # Create standardized S3 return structure
-  ret <- list(
+  new_epinowfit(
     fit = fit,
     args = stan_data,
-    observations = reports
+    observations = reports,
+    class = "estimate_secondary"
   )
-
-  class(ret) <- c("estimate_secondary", "epinowfit", class(ret))
-  ret
 }
 
 #' Update estimate_secondary default priors

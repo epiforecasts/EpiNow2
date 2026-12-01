@@ -138,6 +138,10 @@ test_that("gp_ls_quantiles returns truncated quantiles of supported priors", {
     gp_ls_quantiles(Normal(mean = 21, sd = 7)),
     qnorm(p0 + c(0.05, 0.95) * (1 - p0), 21, 7)
   )
+  expect_equal(
+    gp_ls_quantiles(Weibull(shape = 2, scale = 10)),
+    qweibull(c(0.05, 0.95), shape = 2, scale = 10)
+  )
 })
 
 test_that("gp_ls_quantiles errors for unsupported priors", {
@@ -146,7 +150,7 @@ test_that("gp_ls_quantiles errors for unsupported priors", {
     "boundary_scale"
   )
   expect_error(
-    gp_ls_quantiles(Weibull(shape = 2, scale = 10)),
+    gp_ls_quantiles(NonParametric(c(0.5, 0.5))),
     "boundary_scale"
   )
 })
@@ -189,11 +193,23 @@ test_that("check_gp_fit checks the lengthscale column of the params samples", {
     rep(ls_range[1] / 4, 10), rep(ls_range[2] * 4, 10), rep(mean(ls_range), 10)
   )
   local_mocked_bindings(
-    extract_samples = function(...) list(params = params)
+    extract_stan_samples = function(...) list(params = params)
   )
   expect_silent(check_gp_fit(list(), stan_data))
   params[, 3] <- ls_range[1] / 4
   expect_warning(check_gp_fit(list(), stan_data), "shorter")
+})
+
+test_that("check_gp_fit does not use deprecated functions", {
+  stan_data <- create_gp_data(gp_opts(), default_data)
+  stan_data$param_id_rho <- 1
+  stan_data$params_variable_lookup <- 1
+  local_mocked_bindings(
+    extract_stan_samples = function(...) list(params = matrix(5, 10, 1)),
+    check_gp_lengthscale = function(...) NULL
+  )
+  withr::local_options(lifecycle_verbosity = "error")
+  expect_no_error(check_gp_fit(list(), stan_data))
 })
 
 test_that("check_gp_fit is silent when the lengthscale is fixed", {
@@ -213,15 +229,15 @@ test_that("check_gp_fit is silent when the lengthscale index is out of range", {
   stan_data$param_id_rho <- 1
   stan_data$params_variable_lookup <- 3
   local_mocked_bindings(
-    extract_samples = function(...) list(params = matrix(1, 10, 2))
+    extract_stan_samples = function(...) list(params = matrix(1, 10, 2))
   )
   expect_silent(check_gp_fit(list(), stan_data))
 })
 
 test_that("check_gp_ls_prior errors for unsupported priors", {
   expect_invisible(check_gp_ls_prior(Gamma(mean = 21, sd = 7)))
-  expect_equal(check_gp_ls_prior(Gamma(mean = 21, sd = 7)), "gamma")
+  expect_silent(check_gp_ls_prior(Weibull(shape = 2, scale = 10)))
   expect_error(
-    check_gp_ls_prior(Weibull(shape = 2, scale = 10)), "boundary_scale"
+    check_gp_ls_prior(NonParametric(c(0.5, 0.5))), "boundary_scale"
   )
 })

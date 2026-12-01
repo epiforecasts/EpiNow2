@@ -75,6 +75,42 @@ check_simulation_input <- function(data, value_col) {
   invisible(data)
 }
 
+#' Validate day of week effect against the observation model week length
+#'
+#' @description
+#' `check_day_of_week_effect()` checks that a user-supplied day of week effect
+#' has as many elements as the reporting week length implied by the
+#' observation model (see [obs_opts()]), i.e. `week_length` if `week_effect`
+#' is `TRUE` and 1 otherwise. The two are required to match because the day
+#' of week effect is passed to stan as a simplex of that length; a mismatch
+#' is otherwise silently resolved by recycling, which reassigns the weights
+#' to different days than the user intended.
+#'
+#' @param day_of_week_effect Either `NULL` (no day of the week effect
+#'   specified by the user) or a numeric vector.
+#' @param week_effect Integer; the reporting week length expected by the
+#'   observation model, as returned in the `week_effect` element of
+#'   [create_obs_model()].
+#' @importFrom cli cli_abort col_blue
+#' @return Called for its side effects.
+#' @keywords internal
+check_day_of_week_effect <- function(day_of_week_effect, week_effect) {
+  if (!is.null(day_of_week_effect) &&
+        length(day_of_week_effect) != week_effect) {
+    cli_abort(
+      c(
+        "!" = "{.var day_of_week_effect} has length
+        {col_blue(length(day_of_week_effect))} but the observation model
+        expects a length of {col_blue(week_effect)}.",
+        "i" = "Set {.var week_length} (and {.var week_effect}) in
+        {.fn obs_opts} to match the length of {.var day_of_week_effect}, or
+        supply a {.var day_of_week_effect} of the expected length."
+      )
+    )
+  }
+  invisible(day_of_week_effect)
+}
+
 #' Validate probability distribution for passing to stan
 #'
 #' @description
@@ -311,31 +347,30 @@ check_truncation_obs_opts <- function(obs) {
 #' Check the approximate GP settings can be chosen from a lengthscale prior
 #'
 #' @description
-#' The settings can be chosen from fixed, lognormal, gamma and normal priors
-#' without uncertain parameters. This matches the `switch()` in
-#' [gp_ls_quantiles()], as `distspec` does not yet export a generic quantile
-#' function. Once it does, this restriction can be lifted.
+#' The settings can be chosen from priors with fixed parameters and an
+#' analytic cumulative distribution function.
 #'
 #' @inheritParams gp_ls_quantiles
 #' @importFrom cli cli_abort
-#' @return Invisibly, the name of the prior distribution. Called for its side
-#'   effect of erroring for unsupported priors.
+#' @return Invisibly, `ls`. Called for its side effect of erroring for
+#'   unsupported priors.
 #' @keywords internal
 check_gp_ls_prior <- function(ls) {
-  dist_name <- get_distribution(ls)
-  unsupported <- has_uncertainty(ls) ||
-    !dist_name %in% c("fixed", "lognormal", "gamma", "normal")
-  if (unsupported) {
-    cli_abort(
-      c(
-        "!" = "Cannot choose the approximate GP settings from a
-        {.val {dist_name}} lengthscale prior with these parameters.",
-        "i" = "Set {.arg boundary_scale} and {.arg basis_prop} in
-        {.fn gp_opts}."
+  tryCatch(
+    cdf(ls, 0),
+    error = function(e) {
+      cli_abort(
+        c(
+          "!" = "Cannot choose the approximate GP settings from this
+          lengthscale prior.",
+          "i" = "Set {.arg boundary_scale} and {.arg basis_prop} in
+          {.fn gp_opts}."
+        ),
+        parent = e
       )
-    )
-  }
-  invisible(dist_name)
+    }
+  )
+  invisible(ls)
 }
 
 #' Check the posterior lengthscale against the approximate GP settings
@@ -403,7 +438,7 @@ check_gp_fit <- function(fit, stan_data) {
         length(rho_idx) == 0 || is.na(rho_idx) || rho_idx == 0) {
     return(invisible(NULL))
   }
-  params <- extract_samples(fit, pars = "params")$params
+  params <- extract_stan_samples(fit, pars = "params")$params
   if (rho_idx > ncol(params)) {
     return(invisible(NULL))
   }
