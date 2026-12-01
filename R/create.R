@@ -552,13 +552,6 @@ create_obs_model <- function(obs = obs_opts(), dates) {
 #' @importFrom purrr safely
 #' @return A list of stan data
 #' @keywords internal
-#' @examples
-#' \dontrun{
-#' create_stan_data(
-#'   example_confirmed, 7, rt_opts(), obs_opts(), 7,
-#'   backcalc_opts(), params = list()
-#' )
-#' }
 create_stan_data <- function(data, seeding_time, rt, obs, backcalc,
                              forecast, params) {
   cases <- data[(seeding_time + 1):.N]
