@@ -90,8 +90,7 @@ fill_missing <- function(data,
   data <- as.data.table(data)
 
   if (missing(initial_accumulate)) {
-    ## detect frequency of accumulation if possible, only when accumulating
-    ## missing dates
+    ## detect frequency of accumulation if possible
     if (missing_dates == "accumulate") {
       missing_date_patterns <- data[, list(pattern = unique(diff(date))), by = by]
       unique_patterns <- unique(missing_date_patterns$pattern)
