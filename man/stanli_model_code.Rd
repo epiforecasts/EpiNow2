@@ -2,7 +2,7 @@
 % Please edit documentation in R/stan.R
 \name{stanli_model_code}
 \alias{stanli_model_code}
-\title{Stan code of a model with definitions for the C++ functions}
+\title{Stan code of a model for the stanli backend}
 \usage{
 stanli_model_code(model, dir)
 }
@@ -20,6 +20,9 @@ A character string with the model code.
 Adds an \verb{#include} of \verb{stanli/<file>} at the end of the functions block for
 each \verb{functions/<file>} the model includes and that has a counterpart in
 \code{stanli}. Those files define, in pure Stan, the functions that
-\verb{functions/<file>} only declares.
+\verb{functions/<file>} only declares, and the declarations are removed,
+which stanli would otherwise warn about each time it builds the model. The
+\verb{#include} statements are replaced by the files they name, because
+\code{\link[stanli:as_stanmodel]{stanli::as_stanmodel()}} resolves them from the working directory.
 }
 \keyword{internal}

@@ -58,16 +58,16 @@ returning an error, so the limit can neither drop slow chains nor let
 \item{backend}{Character string indicating the backend to use for fitting
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 "stanli". "stanli" uses the \code{stanli} package and supports
-\code{method = "sampling"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). It cannot
-recover from a fit reaching \code{max_execution_time} (see
+\code{method = "sampling"} and \code{"vb"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). It
+cannot recover from a fit reaching \code{max_execution_time} (see
 \code{\link[=stan_sampling_opts]{stan_sampling_opts()}}).}
 
-\item{...}{Additional parameters to pass to \code{\link[rstan:sampling]{rstan::sampling()}},
-\code{\link[cmdstanr:sample]{cmdstanr::sample()}} or \code{\link[stanli:sample_model]{stanli::sample_model()}}.}
+\item{...}{Additional parameters to pass to \code{\link[rstan:sampling]{rstan::sampling()}} or
+\code{\link[cmdstanr:sample]{cmdstanr::sample()}}.}
 }
 \value{
-A list of arguments to pass to \code{\link[rstan:sampling]{rstan::sampling()}},
-\code{\link[cmdstanr:sample]{cmdstanr::sample()}} or \code{\link[stanli:sample_model]{stanli::sample_model()}}.
+A list of arguments to pass to \code{\link[rstan:sampling]{rstan::sampling()}} or
+\code{\link[cmdstanr:sample]{cmdstanr::sample()}}.
 }
 \description{
 Defines a list specifying the arguments passed to either \code{\link[rstan:sampling]{rstan::sampling()}}

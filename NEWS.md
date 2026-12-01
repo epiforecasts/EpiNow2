@@ -2,7 +2,7 @@
 
 ## New features
 
-- Added an experimental `stanli` backend, set with `stan_opts(backend = "stanli")`, which fits the models with the `stanli` package. It supports sampling only.
+- Added an experimental `stanli` backend, set with `stan_opts(backend = "stanli")`, which fits the models with the `stanli` package. It supports sampling and variational inference.
 
 ## Breaking changes
 

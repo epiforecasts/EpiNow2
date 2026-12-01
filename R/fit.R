@@ -48,12 +48,14 @@ fit_model_with_nuts <- function(args, future = FALSE, max_execution_time = Inf,
 
   fit_chain <- function(chain, stan_args, max_time, catch = FALSE) {
     stan_args$chain_id <- chain
-    sample_func <- sampling
-    if (inherits(stan_args$object, "CmdStanModel")) {
+    if (inherits(stan_args$object, "stanmodel")) {
+      sample_func <- sampling
+      # rstan numbers the chains on from the first identifier, and the
+      # stanli models it runs accept only that one
+      stan_args$chain_id <- min(chain)
+    } else if (inherits(stan_args$object, "CmdStanModel")) {
       sample_func <- stan_args$object$sample
       stan_args$object <- NULL
-    } else if (inherits(stan_args$object, "epinow2_stanli_model")) {
-      sample_func <- stanli_sampling
     }
     if (catch) {
       fit <- tryCatch(
@@ -100,11 +102,7 @@ fit_model_with_nuts <- function(args, future = FALSE, max_execution_time = Inf,
   if (future) {
     chains <- args$chains
     args$chains <- 1
-    if (inherits(args$object, "epinow2_stanli_model")) {
-      args$parallel_chains <- 1
-    } else {
-      args$cores <- 1
-    }
+    args$cores <- 1
     fits <- lapply_func(seq_len(chains),
       fit_chain,
       stan_args = args,
@@ -275,9 +273,7 @@ create_sampling_log_message <- function(args, method) {
   log_msg <- switch(method,
     "sampling" = {
       # Exact mode - calculate parameters based on backend
-      if (inherits(
-        args$object, c("CmdStanModel", "epinow2_stanli_model")
-      )) {
+      if (inherits(args$object, "CmdStanModel")) {
         total_samples <- args$iter_sampling * args$chains
         warmup_iterations <- args$iter_warmup
       } else {
@@ -329,87 +325,4 @@ create_sampling_log_message <- function(args, method) {
   }
 
   log_msg
-}
-
-#' Sample an EpiNow2 model with stanli
-#'
-#' @description
-#' Builds the model with its data using [stanli::stanli_model()], samples it
-#' with [stanli::sample_model()] and returns the draws as an rstan `stanfit`
-#' using [stanli::as_stanfit()], so they are summarised as for the rstan
-#' backend. The arguments are named as for [cmdstanr::sample()].
-#'
-#' @param object An `epinow2_stanli_model` from [epinow2_stanli_model()].
-#' @param data A list of data for the model.
-#' @param init Initial values: a function returning a named list of values
-#' on the constrained scale, called once for each chain; a list of such
-#' lists, one for each chain; a number, the radius on the unconstrained scale
-#' of uniform random initial values; or `"random"`, for a radius of 2.
-#' @param chains Number of chains.
-#' @param chain_id Identifiers of the chains; the chains are numbered from
-#' the smallest.
-#' @param seed Random seed.
-#' @param iter_warmup,iter_sampling Number of warmup and sampling iterations
-#' for each chain.
-#' @param adapt_delta,max_treedepth Target acceptance statistic and maximum
-#' tree depth of the NUTS sampler.
-#' @param parallel_chains Number of chains to run in parallel.
-#' @param refresh How often to print progress; 0 suppresses it.
-#' @param fixed_param Logical; use the fixed parameter sampler.
-#' @param pars,include Variables to keep (`include = TRUE`) or leave out
-#' (`include = FALSE`) of the returned draws, as in [rstan::sampling()].
-#' @param ... Further arguments passed to [stanli::sample_model()].
-#' @return A `stanfit` object.
-#' @keywords internal
-stanli_sampling <- function(object, data, init = "random", chains = 4,
-                            chain_id = 1, seed = 1, iter_warmup = 1000,
-                            iter_sampling = 1000, adapt_delta = 0.8,
-                            max_treedepth = 10, parallel_chains = NULL,
-                            refresh = 0, fixed_param = FALSE, pars = NULL,
-                            include = TRUE, ...) {
-  # The functions files declare the functions implemented in C++ before
-  # stanli_model_code() adds their definitions, which stanli warns about
-  model <- withCallingHandlers(
-    stanli::stanli_model(
-      code = object$code, data = data, include_paths = object$include_paths,
-      seed = seed
-    ),
-    warning = function(w) {
-      declared <- "do not need to be declared"
-      if (grepl(declared, conditionMessage(w), fixed = TRUE)) {
-        invokeRestart("muffleWarning")
-      }
-    }
-  )
-  init_radius <- 2
-  if (is.numeric(init)) {
-    init_radius <- init
-    init <- NULL
-  } else if (is.character(init)) {
-    init <- NULL
-  } else {
-    if (is.function(init)) {
-      init <- lapply(seq_len(chains), function(chain) init())
-    }
-    init <- do.call(rbind, lapply(init, function(values) {
-      stanli::unconstrain(
-        model, values, partial = TRUE, ignore_unknown = TRUE
-      )
-    }))
-  }
-  fit <- stanli::sample_model(
-    model,
-    chains = chains, chain_id = as.integer(min(chain_id)), seed = seed,
-    warmup = iter_warmup,
-    samples = iter_sampling, delta = adapt_delta, max_depth = max_treedepth,
-    init = init, init_radius = init_radius, parallel_chains = parallel_chains,
-    refresh = refresh, show_messages = refresh > 0, fixed_param = fixed_param,
-    ...
-  )
-  variables <- unique(sub("\\[.*$", "", model$columns))
-  exclude <- NULL
-  if (!is.null(pars)) {
-    exclude <- if (include) setdiff(variables, pars) else pars
-  }
-  stanli::as_stanfit(fit, exclude = exclude)
 }

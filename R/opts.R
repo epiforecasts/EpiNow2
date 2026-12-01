@@ -737,12 +737,12 @@ obs_opts <- function(family = c("negbin", "poisson"),
 #'
 #' @inheritParams stan_opts
 #'
-#' @param ... Additional parameters to pass to [rstan::sampling()],
-#' [cmdstanr::sample()] or [stanli::sample_model()].
+#' @param ... Additional parameters to pass to [rstan::sampling()] or
+#' [cmdstanr::sample()].
 #' @importFrom utils modifyList
-#' @importFrom cli cli_warn cli_abort
-#' @return A list of arguments to pass to [rstan::sampling()],
-#' [cmdstanr::sample()] or [stanli::sample_model()].
+#' @importFrom cli cli_warn
+#' @return A list of arguments to pass to [rstan::sampling()] or
+#' [cmdstanr::sample()].
 #' @export
 #' @examples
 #' stan_sampling_opts(samples = 2000)
@@ -780,26 +780,22 @@ stan_sampling_opts <- function(cores = getOption("mc.cores", 1L),
   }
   dot_args$iter <- NULL
   dot_args$iter_sampling <- NULL
-  iter_sampling <- ceiling(samples / opts$chains)
-  backend_opts <- switch(backend,
-    rstan = list(
+  # stanli models are rstan models that rstan::sampling() runs on stanli
+  if (backend %in% c("rstan", "stanli")) {
+    opts <- c(opts, list(
       cores = cores,
       warmup = warmup,
       control = control_def,
-      iter = iter_sampling + warmup
-    ),
-    cmdstanr = c(list(
+      iter = ceiling(samples / opts$chains) + warmup
+    ))
+  } else if (backend == "cmdstanr") {
+    opts <- c(opts, list(
       parallel_chains = cores,
       iter_warmup = warmup,
-      iter_sampling = iter_sampling
-    ), control_def),
-    stanli = c(list(
-      parallel_chains = cores,
-      iter_warmup = warmup,
-      iter_sampling = iter_sampling
+      iter_sampling = ceiling(samples / opts$chains)
     ), control_def)
-  )
-  c(opts, backend_opts, dot_args)
+  }
+  c(opts, dot_args)
 }
 
 #' Stan Variational Bayes Options
@@ -919,8 +915,8 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 #' @param backend Character string indicating the backend to use for fitting
 #' stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 #' "stanli". "stanli" uses the `stanli` package and supports
-#' `method = "sampling"` only (see [epinow2_stanli_model()]). It cannot
-#' recover from a fit reaching `max_execution_time` (see
+#' `method = "sampling"` and `"vb"` only (see [epinow2_stanli_model()]). It
+#' cannot recover from a fit reaching `max_execution_time` (see
 #' [stan_sampling_opts()]).
 #'
 #' @param return_fit Logical, defaults to TRUE. Should the fit stan model be
@@ -972,12 +968,12 @@ stan_opts <- function(object = NULL,
         )
       )
     }
-    if (inherits(object, "stanmodel")) {
+    if (inherits(object, "stanli_stanmodel")) {
+      backend <- "stanli"
+    } else if (inherits(object, "stanmodel")) {
       backend <- "rstan"
     } else if (inherits(object, "CmdStanModel")) {
       backend <- "cmdstanr"
-    } else if (inherits(object, "epinow2_stanli_model")) {
-      backend <- "stanli"
     } else {
       cli_abort(
         c(
@@ -988,11 +984,11 @@ stan_opts <- function(object = NULL,
   } else {
     opts <- c(opts, list(backend = backend))
   }
-  if (backend == "stanli" && method != "sampling") {
+  if (backend == "stanli" && !method %in% c("sampling", "vb")) {
     cli_abort(
       c(
         "!" = "The {col_blue('stanli')} backend supports
-        {.var method} = {col_blue('sampling')} only.",
+        {.var method} = {col_blue('sampling')} or {col_blue('vb')} only.",
         "i" = "You've supplied {.strong {method}}."
       )
     )

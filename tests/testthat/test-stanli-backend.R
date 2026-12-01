@@ -5,41 +5,52 @@ models <- c(
 stan_dir <- system.file("stan", package = "EpiNow2")
 
 test_that("stanli_model_code defines each function a model only declares", {
+  cpp_functions <- c("convolve_with_rev_pmf", "R_to_r", "renewal_infections")
   for (model in models) {
-    code <- strsplit(stanli_model_code(model, stan_dir), "\n")[[1]]
-    original <- readLines(file.path(stan_dir, paste0(model, ".stan")))
-    included <- grep("^#include functions/", code, value = TRUE)
-    expect_equal(
-      setdiff(grep("#include", code, value = TRUE), original),
-      grep("^#include stanli/", code, value = TRUE)
-    )
-    added <- grep("^#include stanli/", code, value = TRUE)
-    expected <- intersect(
-      c("convolve.stan", "rt.stan", "infections.stan"),
-      sub("^#include functions/", "", included)
-    )
-    expect_setequal(sub("^#include stanli/", "", added), expected)
-    # the definitions follow the declarations inside the functions block
-    if (length(added) > 0) {
-      block_end <- which(code == "}")[1]
-      expect_true(all(match(added, code) < block_end))
-      expect_true(all(match(added, code) > max(match(included, code))))
+    code <- stanli_model_code(model, stan_dir)
+    expect_false(grepl("#include", code, fixed = TRUE))
+    for (name in cpp_functions) {
+      if (!grepl(paste0("\\b", name, "\\("), code)) next
+      # one definition with a body, and no declaration without one
+      signature <- paste0(
+        "(?m)^[A-Za-z_][][A-Za-z0-9_, ]*\\s+", name, "\\([^{};]*\\)\\s*"
+      )
+      expect_length(
+        gregexpr(paste0(signature, "\\{"), code, perl = TRUE)[[1]], 1
+      )
+      expect_false(grepl(paste0(signature, ";"), code, perl = TRUE))
     }
   }
 })
 
-test_that("stan_sampling_opts uses cmdstanr argument names for stanli", {
+test_that("expand_stan_includes replaces nested includes by the files", {
+  dir <- withr::local_tempdir()
+  dir.create(file.path(dir, "functions"))
+  writeLines(c("#include functions/b.stan", "real a;"),
+    file.path(dir, "functions", "a.stan")
+  )
+  writeLines("real b;", file.path(dir, "functions", "b.stan"))
+  expect_identical(
+    expand_stan_includes(
+      c("functions {", "  #include functions/a.stan", "}"), dir
+    ),
+    c("functions {", "real b;", "real a;", "}")
+  )
+})
+
+test_that("stan_sampling_opts uses rstan argument names for stanli", {
   opts <- stan_sampling_opts(
     cores = 2, warmup = 100, samples = 400, chains = 4,
     control = list(max_treedepth = 15), backend = "stanli", seed = 1
   )
-  expect_equal(opts$parallel_chains, 2)
-  expect_equal(opts$iter_warmup, 100)
-  expect_equal(opts$iter_sampling, 100)
-  expect_equal(opts$adapt_delta, 0.9)
-  expect_equal(opts$max_treedepth, 15)
-  expect_null(opts$iter)
-  expect_null(opts$control)
+  expect_identical(
+    opts,
+    stan_sampling_opts(
+      cores = 2, warmup = 100, samples = 400, chains = 4,
+      control = list(max_treedepth = 15), backend = "rstan", seed = 1
+    )
+  )
+  expect_equal(opts$iter, 200)
 })
 
 test_that("stan_opts errors for stanli when stanli is not installed", {
@@ -50,24 +61,48 @@ test_that("stan_opts errors for stanli when stanli is not installed", {
   expect_error(stan_opts(backend = "stanli"), "stanli.+not installed")
 })
 
-test_that("stan_opts errors for stanli with approximate methods", {
+test_that("stan_opts errors for stanli with laplace and pathfinder", {
   local_mocked_bindings(check_stanli_installed = function() invisible(TRUE))
-  for (method in c("vb", "laplace", "pathfinder")) {
+  for (method in c("laplace", "pathfinder")) {
     expect_error(
-      stan_opts(backend = "stanli", method = method), "sampling only"
+      stan_opts(backend = "stanli", method = method), "sampling.+vb.+only"
     )
   }
   expect_equal(stan_opts(backend = "stanli")$backend, "stanli")
+  expect_equal(stan_opts(backend = "stanli", method = "vb")$backend, "stanli")
 })
 
 test_that("create_stan_args sets up fixed parameter runs for stanli", {
   local_mocked_bindings(check_stanli_installed = function() invisible(TRUE))
   stan <- stan_opts(backend = "stanli", chains = 1, samples = 1, warmup = 1)
-  stan$object <- structure(list(), class = "epinow2_stanli_model")
+  stan$object <- list()
   args <- create_stan_args(stan, fixed_param = TRUE, model = "dist_fit")
-  expect_true(args$fixed_param)
-  expect_null(args$adapt_delta)
-  expect_null(args$max_treedepth)
+  expect_equal(args$algorithm, "Fixed_param")
+})
+
+test_that("fit_model_with_nuts gives each run its first chain's id", {
+  calls <- withr::local_tempfile()
+  local_mocked_bindings(sampling = function(...) {
+    args <- list(...)
+    cat(args$chain_id, args$chains, args$cores, "\n",
+      file = calls, append = TRUE
+    )
+    NULL
+  })
+  nuts_args <- list(
+    object = structure(list(), class = "stanmodel"),
+    method = "sampling", chains = 2, cores = 2
+  )
+  expect_error(
+    fit_model_with_nuts(nuts_args, id = "stan"), "timed out or failed"
+  )
+  expect_error(
+    fit_model_with_nuts(nuts_args, future = TRUE, id = "stan"),
+    "all chains failed"
+  )
+  expect_identical(
+    trimws(readLines(calls)), c("1 2 2", "1 1 1", "2 1 1")
+  )
 })
 
 # stanli -------------------------------------------------------------------
@@ -149,6 +184,22 @@ test_that("estimate_infections, its summaries and forecasts work with stanli", {
   expect_true(nrow(get_samples(sims)) > 0)
 })
 
+test_that("estimate_infections works with stanli and vb", {
+  skip_on_cran()
+  skip_if_not(requireNamespace("stanli", quietly = TRUE) &&
+    stanli::stanli_available())
+  out <- suppressWarnings(estimate_infections(
+    EpiNow2::example_confirmed[1:30],
+    generation_time = gt_opts(example_generation_time),
+    stan = stan_opts(
+      backend = "stanli", method = "vb", samples = 50, seed = 1
+    ),
+    verbose = FALSE
+  ))
+  expect_s4_class(out$fit, "stanfit")
+  expect_true(nrow(summary(out, type = "parameters")) > 0)
+})
+
 test_that("simulate_infections works with stanli", {
   skip_on_cran()
   skip_if_not(requireNamespace("stanli", quietly = TRUE) &&
@@ -192,30 +243,6 @@ test_that("estimate_secondary and forecast_secondary work with stanli", {
   expect_true(nrow(fc$predictions) > 0)
 })
 
-stanli_args <- list(
-  object = structure(list(), class = "epinow2_stanli_model"),
-  method = "sampling", chains = 2
-)
-
-test_that("fit_model_with_nuts runs stanli chains one at a time with future", {
-  calls <- withr::local_tempfile()
-  local_mocked_bindings(stanli_sampling = function(...) {
-    args <- list(...)
-    cat(
-      args$chains, args$parallel_chains, is.null(args$cores), "\n",
-      file = calls, append = TRUE
-    )
-    NULL
-  })
-  expect_error(
-    fit_model_with_nuts(
-      c(stanli_args, parallel_chains = 2), future = TRUE, id = "stan"
-    ),
-    "all chains failed"
-  )
-  expect_identical(trimws(readLines(calls)), rep("1 1 TRUE", 2))
-})
-
 test_that("max_execution_time limits the elapsed time of parallel stanli chains", {
   skip_if_not(requireNamespace("stanli", quietly = TRUE) &&
     stanli::stanli_available())
@@ -235,7 +262,7 @@ test_that("max_execution_time limits the elapsed time of parallel stanli chains"
   skip_if(cpu < 3 * used[["elapsed"]], "the chains do not run in parallel")
   # Only the sampling is timed, so the limit compares like with like
   local_mocked_bindings(
-    stanli_sampling = function(...) {
+    sampling = function(...) {
       sample()
       fit
     }
@@ -246,7 +273,10 @@ test_that("max_execution_time limits the elapsed time of parallel stanli chains"
   max_time <- (cpu + used[["elapsed"]]) / 2
   expect_s4_class(
     fit_model_with_nuts(
-      stanli_args,
+      list(
+        object = structure(list(), class = "stanmodel"),
+        method = "sampling", chains = 4
+      ),
       max_execution_time = max_time, id = "estimate_infections"
     ),
     "stanfit"

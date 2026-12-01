@@ -66,9 +66,10 @@ epinow2_stan_header <- function() {
 #' Load an EpiNow2 model with the stanli backend
 #'
 #' @description `r lifecycle::badge("experimental")`
-#' Prepares a model for [stanli](https://github.com/seantalts/stanli).
-#' stanli builds a model together with its data, so the model is built when
-#' it is fitted, and this returns its code.
+#' Prepares a model for [stanli](https://github.com/seantalts/stanli), as a
+#' `stanli_stanmodel` from [stanli::as_stanmodel()]. This is an rstan
+#' `stanmodel` that [rstan::sampling()] and [rstan::vb()] run on stanli, so
+#' the model is fitted and its output handled as for the rstan backend.
 #'
 #' stanli cannot use the package's C++ header ([epinow2_stan_header()]), so
 #' the functions it implements are given pure Stan definitions from
@@ -76,9 +77,7 @@ epinow2_stan_header <- function() {
 #' more slowly.
 #'
 #' @inheritParams epinow2_cmdstan_model
-#' @return An object of class `epinow2_stanli_model`, a list with the model
-#' name, its code and the directory its `#include` statements are resolved
-#' from.
+#' @return A `stanli_stanmodel`.
 #' @export
 epinow2_stanli_model <- function(model = "estimate_infections",
                                  dir = system.file(
@@ -91,29 +90,26 @@ epinow2_stanli_model <- function(model = "estimate_infections",
     cli_inform("Using model {col_blue(model)}.")
     cli_inform("{.var dir} is {.file {dir}}.")
   }
-  structure(
-    list(
-      model = model,
-      code = stanli_model_code(model, dir),
-      include_paths = dir
-    ),
-    class = "epinow2_stanli_model"
-  )
+  stanli::as_stanmodel(stanli_model_code(model, dir), model_name = model)
 }
 
-#' Stan code of a model with definitions for the C++ functions
+#' Stan code of a model for the stanli backend
 #'
 #' @description
 #' Adds an `#include` of `stanli/<file>` at the end of the functions block for
 #' each `functions/<file>` the model includes and that has a counterpart in
 #' `stanli`. Those files define, in pure Stan, the functions that
-#' `functions/<file>` only declares.
+#' `functions/<file>` only declares, and the declarations are removed,
+#' which stanli would otherwise warn about each time it builds the model. The
+#' `#include` statements are replaced by the files they name, because
+#' [stanli::as_stanmodel()] resolves them from the working directory.
 #'
 #' @inheritParams epinow2_stanli_model
 #' @return A character string with the model code.
 #' @keywords internal
 stanli_model_code <- function(model, dir) {
   code <- readLines(file.path(dir, paste0(model, ".stan")), warn = FALSE)
+  definitions <- character(0)
   block_start <- grep("^\\s*functions\\s*\\{", code)[1]
   if (!is.na(block_start)) {
     block_end <- block_start + grep("^\\}", code[-seq_len(block_start)])[1]
@@ -130,7 +126,43 @@ stanli_model_code <- function(model, dir) {
       )
     }
   }
-  paste(code, collapse = "\n")
+  code <- paste(expand_stan_includes(code, dir), collapse = "\n")
+  for (definition in definitions) {
+    definition_code <- readLines(file.path(dir, definition), warn = FALSE)
+    defined <- regmatches(
+      definition_code,
+      regexec("^[A-Za-z_][][A-Za-z0-9_, ]*\\s+(\\w+)\\s*\\(", definition_code)
+    )
+    for (name in unlist(lapply(defined, `[`, 2))) {
+      code <- gsub(
+        paste0(
+          "(?m)^(?!\\s*return\\b)[ \\t]*[A-Za-z_][][A-Za-z0-9_, ]*\\s+",
+          name, "\\s*\\([^{};]*\\)\\s*;"
+        ),
+        "", code,
+        perl = TRUE
+      )
+    }
+  }
+  code
+}
+
+#' Replace Stan `#include` statements by the files they name
+#'
+#' @param code A character vector of lines of Stan code.
+#' @param dir The directory the included files are found in.
+#' @return A character vector of lines of Stan code without `#include`
+#' statements.
+#' @keywords internal
+expand_stan_includes <- function(code, dir) {
+  pattern <- "^\\s*#include\\s+(\\S+)\\s*$"
+  unlist(lapply(code, function(line) {
+    if (!grepl(pattern, line)) {
+      return(line)
+    }
+    included <- file.path(dir, sub(pattern, "\\1", line))
+    expand_stan_includes(readLines(included, warn = FALSE), dir)
+  }))
 }
 
 #' Check that stanli and its runtime are installed
@@ -181,7 +213,7 @@ epinow2_rstan_model <- function(model = "estimate_infections") {
 ##' "estimate_dist", or "dist_fit".
 ##' @inheritParams stan_opts
 ##' @return A stan model object (\code{rstan::stanmodel},
-##'   \code{cmdstanr::CmdStanModel} or \code{epinow2_stanli_model}, depending on
+##'   \code{cmdstanr::CmdStanModel} or \code{stanli_stanmodel}, depending on
 ##'   the backend)
 ##' @importFrom rlang arg_match
 ##' @keywords internal

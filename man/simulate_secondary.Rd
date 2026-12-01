@@ -54,8 +54,8 @@ observation model. Defaults to \code{\link[=obs_opts]{obs_opts()}}.}
 \item{backend}{Character string indicating the backend to use for fitting
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 "stanli". "stanli" uses the \code{stanli} package and supports
-\code{method = "sampling"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). It cannot
-recover from a fit reaching \code{max_execution_time} (see
+\code{method = "sampling"} and \code{"vb"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). It
+cannot recover from a fit reaching \code{max_execution_time} (see
 \code{\link[=stan_sampling_opts]{stan_sampling_opts()}}).}
 }
 \value{
