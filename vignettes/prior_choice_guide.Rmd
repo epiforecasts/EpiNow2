@@ -50,13 +50,30 @@ We load the _EpiNow2_ package and the _posterior_ and _data.table_ packages whic
 
 ``` r
 library(EpiNow2)
+#> Loading required package: distspec
+#> 
+#> Attaching package: 'distspec'
+#> The following objects are masked from 'package:stats':
+#> 
+#>     Gamma, sd
+#> 
+#> Attaching package: 'EpiNow2'
+#> The following objects are masked from 'package:distspec':
+#> 
+#>     bound_dist, collapse, convert_to_logmean, convert_to_logsd,
+#>     Dirichlet, discretise, discretize, Exp, fix_parameters, Fixed,
+#>     Gamma, get_distribution, get_parameters, get_pmf, is_constrained,
+#>     LogNormal, new_dist_spec, NonParametric, Normal, Weibull
+#> The following object is masked from 'package:stats':
+#> 
+#>     Gamma
 library(posterior)
-#> This is posterior version 1.6.1.9000
+#> This is posterior version 1.8.1
 #> 
 #> Attaching package: 'posterior'
-#> The following objects are masked from 'package:rstan':
+#> The following objects are masked from 'package:distspec':
 #> 
-#>     ess_bulk, ess_tail
+#>     cdf, sd
 #> The following objects are masked from 'package:stats':
 #> 
 #>     mad, sd, var
@@ -64,6 +81,11 @@ library(posterior)
 #> 
 #>     %in%, match
 library(data.table)
+#> 
+#> Attaching package: 'data.table'
+#> The following object is masked from 'package:base':
+#> 
+#>     %notin%
 ```
 
 We also set up example data and parameters that will be used in code examples throughout this vignette.
@@ -90,8 +112,18 @@ delay <- example_incubation_period + reporting_delay
 # Fast Stan settings for vignette building
 # (Use default settings for actual analyses)
 stan <- stan_opts(
-  samples = 100,
-  warmup = 100,
+  samples = 500,
+  warmup = 250,
+  chains = 2,
+  control = list(adapt_delta = 0.9)
+)
+
+# estimate_secondary() needs a few more post-warmup samples for a stable tail
+# effective sample size at these fast settings; the other models are fine with
+# `stan` above.
+stan_secondary <- stan_opts(
+  samples = 1000,
+  warmup = 500,
   chains = 2,
   control = list(adapt_delta = 0.9)
 )
@@ -329,10 +361,10 @@ This corresponds to a median of 21 days (range 9 to 36 days at 95% prior probabi
 # For outbreak with weekly policy changes
 gp_opts(ls = LogNormal(mean = 7, sd = 3, max = 30))
 #> $basis_prop
-#> [1] 0.2
+#> NULL
 #> 
 #> $boundary_scale
-#> [1] 1.5
+#> NULL
 #> 
 #> $ls
 #> - lognormal distribution (max: 30):
@@ -363,10 +395,10 @@ gp_opts(ls = LogNormal(mean = 7, sd = 3, max = 30))
 # For gradually evolving endemic disease
 gp_opts(ls = LogNormal(mean = 28, sd = 10, max = 90))
 #> $basis_prop
-#> [1] 0.2
+#> NULL
 #> 
 #> $boundary_scale
-#> [1] 1.5
+#> NULL
 #> 
 #> $ls
 #> - lognormal distribution (max: 90):
@@ -423,10 +455,10 @@ For the renewal equation model, this corresponds to a half-normal (since negativ
 # For outbreak with major interventions
 gp_opts(alpha = Normal(mean = 0, sd = 0.05))
 #> $basis_prop
-#> [1] 0.2
+#> NULL
 #> 
 #> $boundary_scale
-#> [1] 1.5
+#> NULL
 #> 
 #> $ls
 #> - lognormal distribution (max: 60):
@@ -457,10 +489,10 @@ gp_opts(alpha = Normal(mean = 0, sd = 0.05))
 # For very stable transmission
 gp_opts(alpha = Normal(mean = 0, sd = 0.005))
 #> $basis_prop
-#> [1] 0.2
+#> NULL
 #> 
 #> $boundary_scale
-#> [1] 1.5
+#> NULL
 #> 
 #> $ls
 #> - lognormal distribution (max: 60):
@@ -518,15 +550,9 @@ fit_rw <- estimate_infections(
   gp = NULL,  # Disable GP when using random walk
   stan = stan
 )
-#> Warning: There were 1 chains where the estimated Bayesian Fraction of Missing Information was low. See
-#> https://mc-stan.org/misc/warnings.html#bfmi-low
-#> Warning: Examine the pairs() plot to diagnose sampling problems
-#> Warning: The largest R-hat is NA, indicating chains have not mixed.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#r-hat
-#> Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#bulk-ess
+#> Returning NA: this distribution has uncertain parameters.
+#> ℹ Resolve the uncertainty first with `fix_parameters()`.
+#> This message is displayed once every 8 hours.
 #> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#tail-ess
@@ -798,13 +824,13 @@ gt_opts(example_generation_time)  # Uses package data
 #>       mean:
 #>         1.4
 #>       sd:
-#>         0.48
+#>         0.89
 #>   rate:
 #>     - normal distribution:
 #>       mean:
 #>         0.38
 #>       sd:
-#>         0.25
+#>         0.21
 
 # Custom uncertain generation time
 gt_opts(
@@ -992,15 +1018,20 @@ fit_renewal <- estimate_infections(
   rt = rt_opts(prior = LogNormal(mean = 2, sd = 0.5)),
   stan = stan
 )
-#> Warning: The largest R-hat is NA, indicating chains have not mixed.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#r-hat
+#> Warning: There were 1 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
 #> Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#bulk-ess
-#> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#tail-ess
+#> Warning: `extract_samples()` was deprecated in EpiNow2 1.10.0.
+#> ℹ Please use the `format` argument of `get_samples()` instead.
+#> ℹ The deprecated feature was likely used in the EpiNow2 package.
+#>   Please report the issue at <https://github.com/epiforecasts/EpiNow2/issues>.
+#> This warning is displayed once per session.
+#> Call `lifecycle::last_lifecycle_warnings()` to see where this warning was
+#> generated.
 
 # Non-mechanistic model
 fit_nonmech <- estimate_infections(
@@ -1014,12 +1045,6 @@ fit_nonmech <- estimate_infections(
 #>   day, i.e. the reproduction number is the same as the daily growth rate.
 #> ℹ If this was intended then this warning can be silenced by setting `dist =
 #>   Fixed(1)`'.
-#> Warning: The largest R-hat is NA, indicating chains have not mixed.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#r-hat
-#> Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#bulk-ess
 #> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#tail-ess
@@ -1055,7 +1080,7 @@ from primary observations (cases, admissions) with a delay and scaling.
 fit_secondary_fixed <- estimate_secondary(
   secondary_data,
   delays = delay_opts(LogNormal(mean = 14, sd = 5, max = 30)),
-  stan = stan
+  stan = stan_secondary
 )
 
 # Uncertain delay (long time series)
@@ -1068,8 +1093,14 @@ fit_secondary_uncertain <- estimate_secondary(
       max = 30
     )
   ),
-  stan = stan
+  stan = stan_secondary
 )
+#> WARN [2026-12-01 00:44:44] estimate_secondary (chain: 1, 2): Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#bulk-ess -
+#> WARN [2026-12-01 00:44:44] estimate_secondary (chain: 1, 2): Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#tail-ess -
 ```
 
 ## Priors for estimate_truncation()
@@ -1110,6 +1141,12 @@ fit_trunc_fast <- estimate_truncation(
   ),
   stan = stan
 )
+#> WARN [2026-12-01 00:44:45] estimate_truncation (chain: 1, 2): Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#bulk-ess -
+#> WARN [2026-12-01 00:44:45] estimate_truncation (chain: 1, 2): Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#tail-ess -
 
 # Slower reporting (e.g., deaths, 7-14 days)
 fit_trunc_slow <- estimate_truncation(
@@ -1123,6 +1160,12 @@ fit_trunc_slow <- estimate_truncation(
   ),
   stan = stan
 )
+#> WARN [2026-12-01 00:44:47] estimate_truncation (chain: 1, 2): Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#bulk-ess -
+#> WARN [2026-12-01 00:44:47] estimate_truncation (chain: 1, 2): Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#tail-ess -
 ```
 
 # Practical workflow for prior specification
@@ -1140,12 +1183,6 @@ estimates <- estimate_infections(
   delays = delay_opts(example_incubation_period + reporting_delay),
   stan = stan
 )
-#> Warning: The largest R-hat is NA, indicating chains have not mixed.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#r-hat
-#> Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#bulk-ess
 #> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#tail-ess
@@ -1175,12 +1212,6 @@ estimates_r0 <- estimate_infections(
   rt = rt_opts(prior = LogNormal(mean = 2.5, sd = 0.5)),
   stan = stan
 )
-#> Warning: The largest R-hat is NA, indicating chains have not mixed.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#r-hat
-#> Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
-#> Running the chains for more iterations may help. See
-#> https://mc-stan.org/misc/warnings.html#bulk-ess
 #> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
 #> Running the chains for more iterations may help. See
 #> https://mc-stan.org/misc/warnings.html#tail-ess
@@ -1226,50 +1257,48 @@ fit <- estimates_r0$fit
 
 # Check Rhat (should be < 1.01)
 summarise_draws(fit, "rhat")
-#> # A tibble: 522 × 2
+#> # A tibble: 529 × 2
 #>    variable   rhat
 #>    <chr>     <dbl>
-#>  1 params[1] 1.02 
-#>  2 params[2] 1.00 
-#>  3 params[3] 1.01 
-#>  4 eta[1]    0.995
-#>  5 eta[2]    0.995
-#>  6 eta[3]    1.06 
-#>  7 eta[4]    0.991
-#>  8 eta[5]    1.03 
-#>  9 eta[6]    1.00 
-#> 10 eta[7]    1.02 
-#> # ℹ 512 more rows
+#>  1 params[1] 1.00 
+#>  2 params[2] 1.000
+#>  3 params[3] 1.02 
+#>  4 eta[1]    1.01 
+#>  5 eta[2]    1.00 
+#>  6 eta[3]    1.00 
+#>  7 eta[4]    1.00 
+#>  8 eta[5]    1.00 
+#>  9 eta[6]    1.02 
+#> 10 eta[7]    1.00 
+#> # ℹ 519 more rows
 
 # Check effective sample size (should be > 400 for reliable inference)
 summarise_draws(fit, "ess_bulk", "ess_tail")
 #> Warning: The ESS has been capped to avoid unstable estimates.
-#> Warning: The ESS has been capped to avoid unstable estimates.
-#> Warning: The ESS has been capped to avoid unstable estimates.
-#> # A tibble: 522 × 3
+#> # A tibble: 529 × 3
 #>    variable  ess_bulk ess_tail
 #>    <chr>        <dbl>    <dbl>
-#>  1 params[1]    129.      71.9
-#>  2 params[2]    104.     117. 
-#>  3 params[3]     66.3     60.2
-#>  4 eta[1]       110.      70.2
-#>  5 eta[2]       101.      67.7
-#>  6 eta[3]        93.4     79.9
-#>  7 eta[4]       129.     116. 
-#>  8 eta[5]        73.0     53.8
-#>  9 eta[6]       144.      41.9
-#> 10 eta[7]        83.6     58.0
-#> # ℹ 512 more rows
+#>  1 params[1]     335.     376.
+#>  2 params[2]     439.     316.
+#>  3 params[3]     390.     332.
+#>  4 eta[1]        250.     300.
+#>  5 eta[2]        550.     339.
+#>  6 eta[3]        252.     299.
+#>  7 eta[4]        476.     264.
+#>  8 eta[5]        424.     424.
+#>  9 eta[6]        418.     353.
+#> 10 eta[7]        316.     316.
+#> # ℹ 519 more rows
 
 # You can also use the summary method which includes these diagnostics
 summary(estimates_r0)
-#>                         measure                estimate
-#>                          <char>                  <char>
-#> 1:       New infections per day     2139 (1415 -- 3150)
-#> 2:   Expected change in reports       Likely decreasing
-#> 3:   Effective reproduction no.        0.88 (0.71 -- 1)
-#> 4:               Rate of growth -0.033 (-0.09 -- 0.023)
-#> 5: Doubling/halving time (days)        -21 (30 -- -7.7)
+#>                         measure                 estimate
+#>                          <char>                   <char>
+#> 1:       New infections per day      2378 (1364 -- 3847)
+#> 2:   Expected change in reports        Likely decreasing
+#> 3:   Effective reproduction no.        0.92 (0.7 -- 1.1)
+#> 4:               Rate of growth -0.021 (-0.094 -- 0.049)
+#> 5: Doubling/halving time (days)         -33 (14 -- -7.4)
 ```
 
 Key diagnostics to check:
