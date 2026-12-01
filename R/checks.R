@@ -169,7 +169,12 @@ check_stan_delay <- function(dist) {
   }
   assert_numeric(attr(dist, "cdf_max"), lower = 0, upper = 1)
   # Check that `dist` has a finite maximum
-  if (any(is.infinite(max(dist))) && attr(dist, "cdf_max") == 1) {
+  # Fix uncertain parameters first: `max()` otherwise prints an uninformative
+  # message about them
+  if (
+    any(is.infinite(max(fix_parameters(dist, strategy = "mean")))) &&
+      attr(dist, "cdf_max") == 1
+  ) {
     cli_abort(
       c(
         "i" = "All distributions passed to the model need to have a

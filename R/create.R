@@ -1010,7 +1010,16 @@ create_stan_delays <- function(..., time_points = 1L) {
   delay_names <- names(delays)
 
   ## discretise
-  delays <- map(delays, discretise, strict = FALSE)
+  ## with `strict = FALSE` uncertain delays are returned unchanged, but
+  ## discretise() still reports that their sd is NA, which is of no use here
+  delays <- withCallingHandlers(
+    map(delays, discretise, strict = FALSE),
+    message = function(cnd) {
+      if (grepl("uncertain parameters", conditionMessage(cnd), fixed = TRUE)) {
+        invokeRestart("muffleMessage")
+      }
+    }
+  )
   delays <- map(delays, collapse)
   ## get maximum delays
   bounded_delays <- map(delays, function(x) discretise(fix_parameters(x)))

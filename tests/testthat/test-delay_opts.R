@@ -74,3 +74,16 @@ test_that("delay_opts and trunc_opts error for bad 'dist' specifications", {
   expect_error(trunc_opts(3), "dist_spec")
   expect_error(trunc_opts(Normal(mean = 3, sd = 1, max = 10)), "lognormal")
 })
+
+test_that("delay_opts does not report uncertain parameters as a missing sd", {
+  rlang::reset_message_verbosity("uncertain_sd_na")
+  msgs <- testthat::capture_messages({
+    generation_time <- generation_time_opts(example_generation_time)
+    delays <- delay_opts(example_incubation_period)
+    get_seeding_time(delays, generation_time)
+    create_stan_delays(
+      generation_time = generation_time, reporting = delays
+    )
+  })
+  expect_false(any(grepl("Returning NA", msgs, fixed = TRUE)))
+})
