@@ -128,7 +128,7 @@ transformed parameters {
         )
       ),
       comp_run_value, comp_diff, state_run_weight, state_total, state_comp_n,
-      state_seg_n, state_seg, state_link
+      state_seg_n, state_seg, state_link, state_direct
     );
     state_init = state_initial_values(states, state_offset);
     if (estimate_r) {

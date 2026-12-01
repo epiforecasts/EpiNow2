@@ -5,6 +5,10 @@
 int<lower = 0> n_states;
 array[n_states] int<lower = 1> state_param_id; // parameter id of each state
 array[n_states] int<lower = 0, upper = 1> state_link; // 0 = log, 1 = identity
+// 1 if the state is its one component's values as they are: a Gaussian
+// process on the identity scale around a level fixed at zero, with nothing to
+// centre and a run at every time point
+array[n_states] int<lower = 0, upper = 1> state_direct;
 // 1 if the prior of the state's parameter applies to its initial value, 0 if
 // it applies to its level
 array[n_states] int<lower = 0, upper = 1> state_prior_on;

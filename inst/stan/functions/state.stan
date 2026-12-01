@@ -51,18 +51,19 @@ int gp_noise_points(int n_free, int diff) {
  * is faster than gathering them one by one.
  *
  * @param values Values of all components
- * @param pos Position in `values` of the component's value at each run, in
- *   increasing order
+ * @param pos Position in `values` of each component's value at each run,
+ *   stacked, in increasing order within each component
+ * @param start Number of entries of `pos` before this component's
+ * @param n Number of runs of the component's state
  * @return The component's value at each run
  *
  * @ingroup estimates_smoothing
  */
-vector run_values(vector values, array[] int pos) {
-  int n = num_elements(pos);
-  if (pos[n] - pos[1] == n - 1) {
-    return segment(values, pos[1], n);
+vector run_values(vector values, array[] int pos, int start, int n) {
+  if (pos[start + n] - pos[start + 1] == n - 1) {
+    return segment(values, pos[start + 1], n);
   }
-  return values[pos];
+  return values[pos[(start + 1):(start + n)]];
 }
 
 /**
@@ -73,44 +74,20 @@ vector run_values(vector values, array[] int pos) {
  * repeated, which is faster than gathering every time point.
  *
  * @param x Value at each run
- * @param seg Run of each time point, in increasing order
+ * @param seg Run of each time point, stacked by state, in increasing order
+ *   within each state
+ * @param start Number of entries of `seg` before this state's
+ * @param t Number of time points of the state
  * @return The value at each time point
  *
  * @ingroup estimates_smoothing
  */
-vector spread_runs(vector x, array[] int seg) {
+vector spread_runs(vector x, array[] int seg, int start, int t) {
   int n = num_elements(x);
-  if (seg[n] == n) {
-    return append_row(x, rep_vector(x[n], num_elements(seg) - n));
+  if (seg[start + n] == n) {
+    return append_row(x, rep_vector(x[n], t - n));
   }
-  return x[seg];
-}
-
-/**
- * Trajectory from a level and a summed link-scale deviation
- *
- * The trajectory is constant over runs of time points (the levels of a random
- * walk, and the time points after the free window), so the deviation is given
- * per run, the inverse link is applied once per run, and the result is spread
- * over the time points.
- *
- * @param level Level on the natural scale
- * @param dev Summed link-scale deviation, one value per run
- * @param shift Centring shift, subtracted from the level on the link scale
- * @param link Link function (0 = log, 1 = identity)
- * @param seg Run of each time point of the trajectory
- * @return A vector of length `num_elements(seg)` on the natural scale
- *
- * @ingroup estimates_smoothing
- */
-vector assemble_state(real level, vector dev, real shift, int link,
-                      array[] int seg) {
-  real intercept = link == 0 ? log(level) : level;
-  vector[num_elements(dev)] x = (intercept - shift) + dev;
-  if (link == 0) {
-    x = exp(x);
-  }
-  return spread_runs(x, seg);
+  return x[seg[(start + 1):(start + t)]];
 }
 
 /**
@@ -222,12 +199,17 @@ vector centring_weights(array[] int state_total, array[] int state_n_centre,
 /**
  * Trajectories of all states, stacked
  *
- * Each state is its level plus the sum of its components' values at each of
- * its runs, less the centring shift of the components that act on first
- * differences (see `assemble_state()`). The value of a random walk at a run
+ * Each state sums its components' values at each of its runs on the link
+ * scale, adds `link(level)` less the centring shift of the components that
+ * act on first differences, applies the inverse link once per run and
+ * spreads the runs over its time points. The value of a random walk at a run
  * is its level there; that of a Gaussian process is its deviation, as a state
- * with one has a run at every free time point. Components are stored in order
- * of their states.
+ * with one has a run at every free time point. Components are stored in
+ * order of their states.
+ *
+ * A direct state is its one component's values as they are (an identity
+ * link, a level fixed at zero, nothing to centre and a run per time point),
+ * and is copied from them without assembly.
  *
  * @param state_level Level of each state on the natural scale
  * @param comp_values Values of all components: the levels of all random walks
@@ -242,6 +224,7 @@ vector centring_weights(array[] int state_total, array[] int state_n_centre,
  * @param state_seg_n Number of runs of each state
  * @param state_seg Run of each time point, stacked by state
  * @param state_link Link of each state (0 = log, 1 = identity)
+ * @param state_direct 1 if a state is direct, 0 if not
  * @return The trajectory of each state, stacked
  *
  * @ingroup estimates_smoothing
@@ -250,7 +233,8 @@ vector get_all_states(vector state_level, vector comp_values,
                       array[] int comp_run_value, array[] int comp_diff,
                       vector run_weight, array[] int state_total,
                       array[] int state_comp_n, array[] int state_seg_n,
-                      array[] int state_seg, array[] int state_link) {
+                      array[] int state_seg, array[] int state_link,
+                      array[] int state_direct) {
   vector[sum(state_total)] states;
   int pos = 0; // position in the stacked trajectories
   int run_pos = 0; // position in the stacked runs
@@ -259,34 +243,43 @@ vector get_all_states(vector state_level, vector comp_values,
   for (s in 1:num_elements(state_total)) {
     int t = state_total[s];
     int n_runs = state_seg_n[s];
-    vector[n_runs] dev;
-    real shift = 0;
-    for (k in 1:state_comp_n[s]) {
-      c += 1;
-      vector[n_runs] value = run_values(
-        comp_values, comp_run_value[(value_pos + 1):(value_pos + n_runs)]
+    if (state_direct[s] == 1) {
+      states[(pos + 1):(pos + t)] = segment(
+        comp_values, comp_run_value[value_pos + 1], t
       );
-      // starting from the first component rather than from zero saves an
-      // autodiff variable per run
-      if (k == 1) {
-        dev = value;
-      } else {
-        dev += value;
-      }
-      if (comp_diff[c] == 1) {
-        // the weights are passed as a slice rather than stored, which would
-        // make them autodiff variables
-        shift += dot_product(
-          value, run_weight[(run_pos + 1):(run_pos + n_runs)]
-        );
-      }
+      c += 1;
       value_pos += n_runs;
+    } else {
+      vector[n_runs] x; // link-scale value at each run
+      real shift = 0;
+      for (k in 1:state_comp_n[s]) {
+        c += 1;
+        vector[n_runs] value = run_values(
+          comp_values, comp_run_value, value_pos, n_runs
+        );
+        // starting from the first component rather than from zero saves an
+        // autodiff variable per run
+        if (k == 1) {
+          x = value;
+        } else {
+          x += value;
+        }
+        if (comp_diff[c] == 1) {
+          // the weights are passed as a slice rather than stored, which would
+          // make them autodiff variables
+          shift += dot_product(
+            value, run_weight[(run_pos + 1):(run_pos + n_runs)]
+          );
+        }
+        value_pos += n_runs;
+      }
+      real level = state_level[s];
+      x = ((state_link[s] == 0 ? log(level) : level) - shift) + x;
+      if (state_link[s] == 0) {
+        x = exp(x);
+      }
+      states[(pos + 1):(pos + t)] = spread_runs(x, state_seg, pos, t);
     }
-    // integer arrays are sliced by range rather than with segment(), which
-    // copies element by element
-    states[(pos + 1):(pos + t)] = assemble_state(
-      state_level[s], dev, shift, state_link[s], state_seg[(pos + 1):(pos + t)]
-    );
     pos += t;
     run_pos += n_runs;
   }

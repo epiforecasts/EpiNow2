@@ -12,52 +12,20 @@ test_that("gp_noise_points has one fewer point for a differenced GP", {
   expect_equal(gp_noise_points(10, 1), 9)
 })
 
-test_that("assemble_state holds the last value beyond the free window", {
-  dev <- seq(0, 0.9, by = 0.1)
-  traj <- assemble_state(
-    level = 1, dev = dev, shift = 0, link = 0, seg = c(1:10, rep(10L, 5))
-  )
-  expect_length(traj, 15)
-  expect_equal(traj[1:10], exp(dev))
-  expect_equal(traj[11:15], rep(traj[10], 5))
-})
-
-test_that("assemble_state subtracts the centring shift from the level", {
-  dev <- c(0, 0.2, 0.5, 0.1)
-  traj <- assemble_state(
-    level = 2, dev = dev, shift = mean(dev[1:3]), link = 0, seg = 1:4
-  )
-  expect_equal(log(traj), log(2) + dev - mean(dev[1:3]))
-})
-
-test_that("assemble_state adds to the level with an identity link", {
-  dev <- c(0, 0.2, -0.5)
-  traj <- assemble_state(
-    level = 0.3, dev = dev, shift = 0.1, link = 1, seg = c(1:3, 3L)
-  )
-  expect_equal(traj, 0.3 - 0.1 + dev[c(1:3, 3)])
-})
-
-test_that("assemble_state spreads each run over its time points", {
-  # a random walk with knots at 3 and 5: three runs, the last held
-  dev <- c(0, 0.4, -0.1)
-  traj <- assemble_state(
-    level = 1.5, dev = dev, shift = 0.1, link = 0,
-    seg = c(1L, 1L, 2L, 2L, 3L, 3L, 3L)
-  )
-  expect_equal(traj, 1.5 * exp(dev[c(1, 1, 2, 2, 3, 3, 3)] - 0.1))
-})
-
 test_that("run_values reads consecutive positions as a slice", {
   values <- c(10, 20, 30, 40)
-  expect_equal(run_values(values, 2:4), c(20, 30, 40))
+  # two components' positions, stacked: 2 to 4, then 1, 1, 2
+  pos <- c(2:4, 1L, 1L, 2L)
+  expect_equal(run_values(values, pos, 0L, 3L), c(20, 30, 40))
   # a random walk level repeated over several runs is gathered
-  expect_equal(run_values(values, c(1L, 1L, 2L)), c(10, 10, 20))
+  expect_equal(run_values(values, pos, 3L, 3L), c(10, 10, 20))
 })
 
 test_that("spread_runs holds the last run or gathers each time point", {
-  expect_equal(spread_runs(c(1, 2, 3), c(1:3, 3L, 3L)), c(1, 2, 3, 3, 3))
-  expect_equal(spread_runs(c(1, 2), c(1L, 1L, 2L, 2L)), c(1, 1, 2, 2))
+  # two states' runs, stacked: one per time point then held, and runs of two
+  seg <- c(1:3, 3L, 3L, 1L, 1L, 2L, 2L)
+  expect_equal(spread_runs(c(1, 2, 3), seg, 0L, 5L), c(1, 2, 3, 3, 3))
+  expect_equal(spread_runs(c(1, 2), seg, 5L, 4L), c(1, 1, 2, 2))
 })
 
 test_that("gp_dev_basis is the basis itself for a GP on the level", {
@@ -162,7 +130,7 @@ test_that("get_all_states sums components and centres differenced ones", {
     ),
     state_total = c(4L, 5L), state_comp_n = c(2L, 1L),
     state_seg_n = c(4L, 2L), state_seg = c(1:4, 1L, 1L, 2L, 2L, 2L),
-    state_link = c(0L, 0L)
+    state_link = c(0L, 0L), state_direct = c(0L, 0L)
   )
   rw <- c(0, 0, 0.3)
   expect_equal(
@@ -183,9 +151,48 @@ test_that("get_all_states adds random walks that step at different times", {
     comp_run_value = c(1L, 2L, 2L, 3L, 3L, 4L), comp_diff = c(1L, 1L),
     run_weight = centring_weights(4L, 3L, 3L, c(1L, 2L, 3L, 3L)),
     state_total = 4L, state_comp_n = 2L, state_seg_n = 3L,
-    state_seg = c(1L, 2L, 3L, 3L), state_link = 0L
+    state_seg = c(1L, 2L, 3L, 3L), state_link = 0L, state_direct = 0L
   )
   expect_equal(states, 2 * exp(a + b - mean(a[1:3]) - mean(b[1:3])))
+})
+
+test_that("get_all_states holds a Gaussian process state beyond its window", {
+  dev <- c(0, 0.1, 0.3)
+  states <- get_all_states(
+    state_level = 1.5, comp_values = dev, comp_run_value = 1:3,
+    comp_diff = 0L, run_weight = centring_weights(5L, 3L, 3L, c(1:3, 3L, 3L)),
+    state_total = 5L, state_comp_n = 1L, state_seg_n = 3L,
+    state_seg = c(1:3, 3L, 3L), state_link = 0L, state_direct = 0L
+  )
+  expect_equal(states, 1.5 * exp(dev[c(1:3, 3, 3)]))
+})
+
+test_that("get_all_states adds the level on the identity scale", {
+  dev <- c(0, 0.2, -0.5)
+  states <- get_all_states(
+    state_level = 0.3, comp_values = dev, comp_run_value = 1:3,
+    comp_diff = 1L, run_weight = centring_weights(3L, 2L, 3L, 1:3),
+    state_total = 3L, state_comp_n = 1L, state_seg_n = 3L, state_seg = 1:3,
+    state_link = 1L, state_direct = 0L
+  )
+  expect_equal(states, 0.3 - mean(dev[1:2]) + dev)
+})
+
+test_that("get_all_states copies a direct state from its component", {
+  # a random walk state followed by a direct Gaussian process state
+  dev <- c(0.1, -0.2, 0.4)
+  states <- get_all_states(
+    state_level = c(2, 0), comp_values = c(0, 0.3, dev),
+    comp_run_value = c(1L, 2L, 3:5), comp_diff = c(1L, 0L),
+    run_weight = centring_weights(
+      c(3L, 3L), c(2L, 3L), c(2L, 3L), c(1L, 2L, 2L, 1:3)
+    ),
+    state_total = c(3L, 3L), state_comp_n = c(1L, 1L),
+    state_seg_n = c(2L, 3L), state_seg = c(1L, 2L, 2L, 1:3),
+    state_link = c(0L, 1L), state_direct = c(0L, 1L)
+  )
+  rw <- c(0, 0.3, 0.3)
+  expect_equal(states, c(2 * exp(rw - mean(rw[1:2])), dev))
 })
 
 test_that("state_slice reads a parameter's trajectory or a constant", {

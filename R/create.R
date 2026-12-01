@@ -1161,7 +1161,8 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
 create_state_data <- function(params, seeding_time, t, horizon) {
   out <- list(
     n_states = 0L, state_param_id = integer(0), state_link = integer(0),
-    state_prior_on = integer(0), state_total = integer(0),
+    state_prior_on = integer(0), state_direct = integer(0),
+    state_total = integer(0),
     state_n_free = integer(0), state_n_centre = integer(0),
     state_comp_n = integer(0), state_seg_n = integer(0),
     state_seg = integer(0),
@@ -1214,6 +1215,9 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     out$state_link <- c(out$state_link, as.integer(state$link == "identity"))
     out$state_prior_on <- c(
       out$state_prior_on, as.integer(state$prior_on == "initial")
+    )
+    out$state_direct <- c(
+      out$state_direct, as.integer(is_direct_state(state, span))
     )
     out$state_total <- c(out$state_total, span$total)
     out$state_n_free <- c(out$state_n_free, span$n_free)
@@ -1285,6 +1289,27 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   counts <- startsWith(names(out), "n_")
   out[!counts] <- lapply(out[!counts], array)
   list(params = c(params, hyper_params), data = out)
+}
+
+#' Whether a state is its one component's values as they are
+#'
+#' The model copies a direct state from its component rather than assembling
+#' it (see `get_all_states()` in `inst/stan/functions/state.stan`): a
+#' Gaussian process on the identity scale around a level fixed at zero, with
+#' nothing to centre and varying over its whole trajectory.
+#'
+#' @param state A `<state_spec>` (see [new_state()]).
+#' @param span The windows of the state (see [state_window()]).
+#' @return Logical.
+#' @keywords internal
+is_direct_state <- function(state, span) {
+  if (length(state$components) != 1 || state$link != "identity" ||
+        get_distribution(state$prior) != "fixed") {
+    return(FALSE)
+  }
+  comp <- state$components[[1]]
+  comp$type == "gp" && comp$diff == 0 && span$n_free == span$total &&
+    get_parameters(state$prior)$value == 0
 }
 
 #' Windows over which a state varies and is centred
