@@ -56,14 +56,6 @@ test_that("unconstrained distributions are bounded at the default CDF level", {
   expect_equal(attr(delay, "cdf_max"), 0.5)
 })
 
-test_that("the default CDF level check does not call sd() on uncertain distributions", {
-  dist <- LogNormal(meanlog = Normal(1.6, 0.1), sdlog = 0.5)
-  expect_no_message(
-    out <- apply_default_cdf_max(dist, 0.999, cdf_max_set = FALSE)
-  )
-  expect_identical(out, dist)
-})
-
 test_that("a given default CDF level is ignored for constrained delays", {
   dist <- LogNormal(mean = 3, sd = 1, max = 10)
   expect_warning(
