@@ -121,27 +121,24 @@ test_that("gp_devs halves M for the periodic kernel's doubled coefficients", {
 })
 
 test_that("get_all_states sums components and centres differenced ones", {
-  # state 1: a stationary and a differenced Gaussian process; state 2: no
-  # components; state 3: a random walk stepping at time 3 of its 3-day free
-  # window, held over the 2 time points after it
+  # state 1: a stationary and a differenced Gaussian process; state 2: a random
+  # walk stepping at time 3 of its 3-day free window, held over the 2 time
+  # points after it
   stationary <- c(0.1, -0.2, 0.3, 0.0)
   differenced <- c(0, 0.2, 0.5, 0.4)
   states <- get_all_states(
-    state_level = c(2, 3, 1.5), rw_levels = c(0, 0.3),
-    gp_devs = c(stationary, differenced), comp_type = c(1L, 1L, 0L),
-    comp_diff = c(0L, 1L, 1L), rw_run_level = c(1L, 2L),
-    rw_centre_level = c(1L, 1L, 2L), gp_n_free = c(4L, 4L),
-    state_total = c(4L, 2L, 5L), state_n_centre = c(3L, 2L, 3L),
-    state_comp_n = c(2L, 0L, 1L), state_link = c(0L, 0L, 0L),
-    state_seg_n = c(4L, 1L, 2L),
-    state_seg = c(1:4, 1L, 1L, 1L, 1L, 2L, 2L, 2L)
+    state_level = c(2, 1.5),
+    comp_values = c(0, 0.3, stationary, differenced),
+    comp_run_value = c(3:6, 7:10, 1L, 2L), comp_diff = c(0L, 1L, 1L),
+    state_total = c(4L, 5L), state_comp_n = c(2L, 1L),
+    state_n_centre = c(3L, 3L), state_seg_n = c(4L, 2L),
+    state_seg = c(1:4, 1L, 1L, 2L, 2L, 2L), state_link = c(0L, 0L)
   )
   rw <- c(0, 0, 0.3)
   expect_equal(
     states,
     c(
       2 * exp(stationary + differenced - mean(differenced[1:3])),
-      rep(3, 2),
       1.5 * exp(c(rw, rw[3], rw[3]) - mean(rw))
     )
   )
@@ -152,12 +149,10 @@ test_that("get_all_states adds random walks that step at different times", {
   a <- c(0, 0.2, 0.2, 0.2)
   b <- c(0, 0, -0.1, -0.1)
   states <- get_all_states(
-    state_level = 2, rw_levels = c(0, 0.2, 0, -0.1), gp_devs = numeric(0),
-    comp_type = c(0L, 0L), comp_diff = c(1L, 1L),
-    rw_run_level = c(1L, 2L, 2L, 3L, 3L, 4L),
-    rw_centre_level = c(1L, 2L, 2L, 3L, 3L, 4L), gp_n_free = integer(0),
-    state_total = 4L, state_n_centre = 3L, state_comp_n = 2L,
-    state_link = 0L, state_seg_n = 3L, state_seg = c(1L, 2L, 3L, 3L)
+    state_level = 2, comp_values = c(0, 0.2, 0, -0.1),
+    comp_run_value = c(1L, 2L, 2L, 3L, 3L, 4L), comp_diff = c(1L, 1L),
+    state_total = 4L, state_comp_n = 2L, state_n_centre = 3L,
+    state_seg_n = 3L, state_seg = c(1L, 2L, 3L, 3L), state_link = 0L
   )
   expect_equal(states, 2 * exp(a + b - mean(a[1:3]) - mean(b[1:3])))
 })

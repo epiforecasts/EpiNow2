@@ -184,97 +184,60 @@ vector gp_devs(vector eta, vector alpha, vector rho, array[] matrix phi,
 /**
  * Trajectories of all states, stacked
  *
- * Each state sums its components over its runs (see `assemble_state()`) and
- * centres the components that act on first differences over its centring
- * window. A random walk contributes its level at each run and is centred on
- * its levels over the centring window; a Gaussian process contributes its
- * deviation, as a state with one has a run at every free time point.
- * Components are taken in order, so the position of each in the stacked
- * random walk indices and Gaussian process deviations follows from the sizes.
+ * Each state is its level plus the sum of its components' values at each of
+ * its runs, less the centring shift of the components that act on first
+ * differences (see `assemble_state()`). The value of a random walk at a run
+ * is its level there; that of a Gaussian process is its deviation, as a state
+ * with one has a run at every free time point. Components are stored in order
+ * of their states.
  *
  * @param state_level Level of each state on the natural scale
- * @param rw_levels Levels of all random walks, stacked (see `rw_levels()`)
- * @param gp_devs Deviations of all Gaussian processes, stacked (see
- *   `gp_devs()`)
- * @param comp_type Type of each component (0 = random walk, 1 = Gaussian
- *   process)
- * @param comp_diff 1 if a component acts on first differences
- * @param rw_run_level Position in `rw_levels` of each random walk's level at
+ * @param comp_values Values of all components: the levels of all random walks
+ *   (see `rw_levels()`) followed by the deviations of all Gaussian processes
+ *   (see `gp_devs()`)
+ * @param comp_run_value Position in `comp_values` of each component's value at
  *   each run of its state, stacked
- * @param rw_centre_level Position in `rw_levels` of each random walk's level
- *   at each time point of its state's centring window, stacked
- * @param gp_n_free Free window of each Gaussian process
+ * @param comp_diff 1 if a component acts on first differences
  * @param state_total Trajectory length of each state
- * @param state_n_centre Centring window of each state
  * @param state_comp_n Number of components of each state
- * @param state_link Link of each state (0 = log)
+ * @param state_n_centre Centring window of each state
  * @param state_seg_n Number of runs of each state
  * @param state_seg Run of each time point, stacked by state
- * @return The trajectory of each state (of length `state_total`), stacked
+ * @param state_link Link of each state (0 = log)
+ * @return The trajectory of each state, stacked
  *
  * @ingroup estimates_smoothing
  */
-vector get_all_states(vector state_level, vector rw_levels, vector gp_devs,
-                      array[] int comp_type, array[] int comp_diff,
-                      array[] int rw_run_level, array[] int rw_centre_level,
-                      array[] int gp_n_free, array[] int state_total,
-                      array[] int state_n_centre, array[] int state_comp_n,
-                      array[] int state_link, array[] int state_seg_n,
-                      array[] int state_seg) {
+vector get_all_states(vector state_level, vector comp_values,
+                      array[] int comp_run_value, array[] int comp_diff,
+                      array[] int state_total, array[] int state_comp_n,
+                      array[] int state_n_centre, array[] int state_seg_n,
+                      array[] int state_seg, array[] int state_link) {
   vector[sum(state_total)] states;
-  int pos = 0; // position in the stacked trajectories and runs of time points
+  int pos = 0; // position in the stacked trajectories
   int c = 0; // component
-  int run_pos = 0; // position in the stacked random walk indices
-  int centre_pos = 0;
-  int gp = 0; // Gaussian process
-  int gp_pos = 0;
+  int run_pos = 0; // position in comp_run_value
   for (s in 1:num_elements(state_total)) {
     int t = state_total[s];
     int n_runs = state_seg_n[s];
-    int n_centre = state_n_centre[s];
-    if (state_comp_n[s] == 0) {
-      states[(pos + 1):(pos + t)] = rep_vector(state_level[s], t);
-    } else {
-      vector[n_runs] dev;
-      real shift = 0;
-      for (k in 1:state_comp_n[s]) {
-        c += 1;
-        if (comp_type[c] == 0) {
-          // integer arrays are sliced by range rather than with segment(),
-          // which copies element by element; starting the sum from the first
-          // component rather than from zero saves an autodiff variable per run
-          if (k == 1) {
-            dev = rw_levels[rw_run_level[(run_pos + 1):(run_pos + n_runs)]];
-          } else {
-            dev += rw_levels[rw_run_level[(run_pos + 1):(run_pos + n_runs)]];
-          }
-          if (comp_diff[c] == 1) {
-            shift += sum(rw_levels[
-              rw_centre_level[(centre_pos + 1):(centre_pos + n_centre)]
-            ]) / n_centre;
-          }
-          run_pos += n_runs;
-          centre_pos += n_centre;
-        } else {
-          gp += 1;
-          if (k == 1) {
-            dev = segment(gp_devs, gp_pos + 1, gp_n_free[gp]);
-          } else {
-            dev += segment(gp_devs, gp_pos + 1, gp_n_free[gp]);
-          }
-          if (comp_diff[c] == 1) {
-            shift += centring_shift(
-              segment(gp_devs, gp_pos + 1, gp_n_free[gp]), n_centre
-            );
-          }
-          gp_pos += gp_n_free[gp];
-        }
+    // integer arrays are sliced by range rather than with segment(), which
+    // copies element by element
+    array[t] int seg = state_seg[(pos + 1):(pos + t)];
+    vector[n_runs] dev = rep_vector(0, n_runs);
+    real shift = 0;
+    for (k in 1:state_comp_n[s]) {
+      c += 1;
+      vector[n_runs] value =
+        comp_values[comp_run_value[(run_pos + 1):(run_pos + n_runs)]];
+      dev += value;
+      if (comp_diff[c] == 1) {
+        shift += centring_shift(value[seg], state_n_centre[s]);
       }
-      states[(pos + 1):(pos + t)] = assemble_state(
-        state_level[s], dev, shift, state_link[s],
-        state_seg[(pos + 1):(pos + t)]
-      );
+      run_pos += n_runs;
     }
+    states[(pos + 1):(pos + t)] = assemble_state(
+      state_level[s], dev, shift, state_link[s], seg
+    );
     pos += t;
   }
   return states;

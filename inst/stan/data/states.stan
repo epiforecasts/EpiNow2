@@ -25,3 +25,9 @@ int<lower = 0> n_components;
 array[n_components] int<lower = 0, upper = 1> comp_type; // 0 = RW, 1 = GP
 // 1 if the component acts on first differences, 0 if on the level
 array[n_components] int<lower = 0, upper = 1> comp_diff;
+// position of each component's value at each run of its state among the
+// values of all components: the levels of all random walks followed by the
+// deviations of all Gaussian processes (see get_all_states() in
+// functions/state.stan)
+int<lower = 0> n_comp_runs;
+array[n_comp_runs] int<lower = 1> comp_run_value;

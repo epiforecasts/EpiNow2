@@ -121,14 +121,15 @@ transformed parameters {
         state_param_id, params_fixed_lookup, params_variable_lookup,
         params_value, params
       ),
-      rw_levels(state_rw_steps, rw_knots_n),
-      gp_devs(
-        state_gp_eta, state_gp_alpha, state_gp_rho, gp_phi, gp_n_free, gp_diff,
-        gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
+      append_row(
+        rw_levels(state_rw_steps, rw_knots_n),
+        gp_devs(
+          state_gp_eta, state_gp_alpha, state_gp_rho, gp_phi, gp_n_free,
+          gp_diff, gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
+        )
       ),
-      comp_type, comp_diff, rw_run_level, rw_centre_level, gp_n_free,
-      state_total, state_n_centre, state_comp_n, state_link, state_seg_n,
-      state_seg
+      comp_run_value, comp_diff, state_total, state_comp_n, state_n_centre,
+      state_seg_n, state_seg, state_link
     );
     state_init = state_initial_values(states, state_offset);
     if (estimate_r) {

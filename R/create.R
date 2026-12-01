@@ -1168,14 +1168,16 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     n_components = 0L, comp_type = integer(0), comp_diff = integer(0),
     n_rw_components = 0L, rw_sd_id = integer(0),
     n_rw_knots = 0L, rw_knots_n = integer(0), rw_knots = integer(0),
-    n_rw_runs = 0L, rw_run_level = integer(0),
-    n_rw_centre = 0L, rw_centre_level = integer(0),
+    n_comp_runs = 0L, comp_run_value = integer(0),
     n_gp_components = 0L, gp_alpha_id = integer(0), gp_rho_id = integer(0),
     gp_n_free = integer(0), gp_diff = integer(0), gp_M = integer(0),
     gp_boundary_scale = numeric(0), gp_kernel = integer(0),
     gp_nu = numeric(0), gp_w0 = numeric(0)
   )
   hyper_params <- list()
+  ## which entries of comp_run_value point into the Gaussian process
+  ## deviations, which follow the levels of all random walks
+  run_is_gp <- logical(0)
   for (i in seq_along(params)) {
     state <- params[[i]]$dist
     if (!is_state_spec(state)) {
@@ -1235,16 +1237,9 @@ create_state_data <- function(params, seeding_time, t, horizon) {
         out$rw_sd_id <- c(out$rw_sd_id, first_id)
         out$rw_knots_n <- c(out$rw_knots_n, length(kept_knots))
         out$rw_knots <- c(out$rw_knots, kept_knots)
-        ## level of the walk at each run and over the centring window: one
-        ## more than the number of knots passed
-        out$rw_run_level <- c(
-          out$rw_run_level,
-          level_offset + 1L + findInterval(runs$start, kept_knots)
-        )
-        out$rw_centre_level <- c(
-          out$rw_centre_level,
-          level_offset + 1L + findInterval(seq_len(span$n_centre), kept_knots)
-        )
+        ## level of the walk at each run: one more than the number of knots
+        ## passed
+        run_value <- level_offset + 1L + findInterval(runs$start, kept_knots)
         hyper_params <- c(
           hyper_params, list(make_param("bp_sd", comp$sd, lower_bound = 0))
         )
@@ -1260,6 +1255,8 @@ create_state_data <- function(params, seeding_time, t, horizon) {
           ))
         }
         basis <- gp_basis_settings(gp, n_points, gp_type)
+        ## a state with a Gaussian process has a run at every free time point
+        run_value <- sum(out$gp_n_free) + runs$start
         out$n_gp_components <- out$n_gp_components + 1L
         out$comp_type <- c(out$comp_type, 1L)
         out$gp_alpha_id <- c(out$gp_alpha_id, first_id)
@@ -1276,11 +1273,14 @@ create_state_data <- function(params, seeding_time, t, horizon) {
           make_param("rho", gp$ls, lower_bound = 0)
         ))
       }
+      out$comp_run_value <- c(out$comp_run_value, run_value)
+      run_is_gp <- c(run_is_gp, rep(comp$type == "gp", length(run_value)))
     }
   }
   out$n_rw_knots <- length(out$rw_knots)
-  out$n_rw_runs <- length(out$rw_run_level)
-  out$n_rw_centre <- length(out$rw_centre_level)
+  n_rw_levels <- out$n_rw_knots + out$n_rw_components
+  out$comp_run_value <- out$comp_run_value + n_rw_levels * run_is_gp
+  out$n_comp_runs <- length(out$comp_run_value)
   ## stan expects arrays even of length one
   counts <- startsWith(names(out), "n_")
   out[!counts] <- lapply(out[!counts], array)

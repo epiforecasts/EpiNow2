@@ -53,10 +53,7 @@ test_that("create_stan_params emits random walk state data", {
   expect_identical(out$rw_knots, array(c(5L, 15L)))
   # the state is constant from each knot, so it has a run per walk level
   expect_identical(out$state_seg_n, array(3L))
-  expect_identical(out$rw_run_level, array(1:3))
-  expect_identical(
-    out$rw_centre_level, array(rep(1:3, c(4L, 10L, 16L)))
-  )
+  expect_identical(out$comp_run_value, array(1:3))
   # the step sd is a parameter of its own, after the level
   expect_identical(out$rw_sd_id, array(2L))
   expect_identical(out$param_id_bp_sd, 2L)
@@ -91,6 +88,12 @@ test_that("create_stan_params emits a composed GP and random walk state", {
   expect_identical(out$state_comp_n, array(2L))
   expect_identical(out$comp_type, array(c(1L, 0L)))
   expect_identical(out$comp_diff, array(c(1L, 1L)))
+  # the state has a run at every time point; the Gaussian process deviations
+  # follow the random walk's three levels
+  expect_identical(
+    out$comp_run_value,
+    array(c(3L + 1:30, 1L + findInterval(1:30, c(7L, 14L))))
+  )
   expect_identical(out$state_prior_on, array(1L))
   expect_identical(c(out$gp_alpha_id, out$gp_rho_id, out$rw_sd_id), 2:4)
 })
@@ -187,11 +190,12 @@ test_that("random walk levels match the breakpoint index of rw = 7", {
       Normal(0.5, 0.1), components = list(rw_component(seq(7L, 28L, 7L)))
     )
   ))
-  # previous implementation: level index floor(i / rw) + 1 at each day
+  # previous implementation: level index floor(i / rw) + 1 at each observed
+  # day
   expect_identical(
-    as.integer(out$rw_centre_level), as.integer(floor(seq_len(30) / 7) + 1)
+    as.integer(out$comp_run_value[out$state_seg[1:30]]),
+    as.integer(floor(seq_len(30) / 7) + 1)
   )
-  expect_identical(as.integer(out$rw_run_level), 1:5)
 })
 
 test_that("random walk levels point into the stacked levels of all walks", {
@@ -205,11 +209,7 @@ test_that("random walk levels point into the stacked levels of all walks", {
   # the first walk's three
   expect_identical(out$state_seg_n, array(4L))
   expect_identical(
-    out$rw_run_level, array(c(1L, 2L, 2L, 3L, 4L, 4L, 5L, 5L))
-  )
-  expect_identical(
-    out$rw_centre_level,
-    array(c(rep(1:3, c(4L, 10L, 16L)), rep(4:5, c(9L, 21L))))
+    out$comp_run_value, array(c(1L, 2L, 2L, 3L, 4L, 4L, 5L, 5L))
   )
 })
 
