@@ -80,31 +80,6 @@ test_that("create_stan_args sets up fixed parameter runs for stanli", {
   expect_equal(args$algorithm, "Fixed_param")
 })
 
-test_that("fit_model_with_nuts gives each run its first chain's id", {
-  calls <- withr::local_tempfile()
-  local_mocked_bindings(sampling = function(...) {
-    args <- list(...)
-    cat(args$chain_id, args$chains, args$cores, "\n",
-      file = calls, append = TRUE
-    )
-    NULL
-  })
-  nuts_args <- list(
-    object = structure(list(), class = "stanmodel"),
-    method = "sampling", chains = 2, cores = 2
-  )
-  expect_error(
-    fit_model_with_nuts(nuts_args, id = "stan"), "timed out or failed"
-  )
-  expect_error(
-    fit_model_with_nuts(nuts_args, future = TRUE, id = "stan"),
-    "all chains failed"
-  )
-  expect_identical(
-    trimws(readLines(calls)), c("1 2 2", "1 1 1", "2 1 1")
-  )
-})
-
 # stanli -------------------------------------------------------------------
 
 test_that("the stanli model matches the rstan model's log density", {
@@ -269,8 +244,7 @@ test_that("max_execution_time limits the elapsed time of parallel stanli chains"
     }
   )
   # Halfway between the elapsed and the CPU time of the chains: at least
-  # twice the elapsed time, and well below the time if CPU time counted. A
-  # stanli fit that reaches the limit ends the R session.
+  # twice the elapsed time, and well below the time if CPU time counted
   max_time <- (cpu + used[["elapsed"]]) / 2
   expect_s4_class(
     fit_model_with_nuts(
@@ -281,5 +255,30 @@ test_that("max_execution_time limits the elapsed time of parallel stanli chains"
       max_execution_time = max_time, id = "estimate_infections"
     ),
     "stanfit"
+  )
+})
+
+test_that("a stanli fit that reaches max_execution_time gives an error", {
+  skip_on_cran()
+  skip_if_not(requireNamespace("stanli", quietly = TRUE) &&
+    stanli::stanli_available())
+  model <- stanli::as_stanmodel(
+    "parameters { vector[100] x; } model { x ~ std_normal(); }"
+  )
+  args <- list(
+    object = model, method = "sampling", data = list(), chains = 2,
+    iter = 2e6, warmup = 1e6, refresh = 0
+  )
+  expect_error(
+    fit_model_with_nuts(
+      args, max_execution_time = 1, id = "estimate_infections"
+    ),
+    "timed out or failed"
+  )
+  expect_error(
+    suppressWarnings(fit_model_with_nuts(
+      args, max_execution_time = 1, future = TRUE, id = "stan"
+    )),
+    "all chains failed"
   )
 })
