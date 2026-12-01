@@ -22,8 +22,8 @@ NULL (default) no such grouping is done.}
 A single gap in days, or \code{NULL}.
 }
 \description{
-Returns the gap, in days, when all gaps between consecutive dates (within
-each group in \code{by}) are the same and greater than one, informing the user
+Returns the gap in days if all gaps between consecutive dates (within
+each group in \code{by}) are equal and greater than one, and tells the user
 that it will be used for initial accumulation. Otherwise returns \code{NULL}.
 }
 \keyword{internal}
