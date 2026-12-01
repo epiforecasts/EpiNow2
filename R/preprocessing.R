@@ -1,7 +1,7 @@
 ##' Detect a fixed gap between dates
 ##'
-##' Returns the gap, in days, when all gaps between consecutive dates (within
-##' each group in `by`) are the same and greater than one, informing the user
+##' Returns the gap in days if all gaps between consecutive dates (within
+##' each group in `by`) are equal and greater than one, and tells the user
 ##' that it will be used for initial accumulation. Otherwise returns `NULL`.
 ##'
 ##' @inheritParams fill_missing
