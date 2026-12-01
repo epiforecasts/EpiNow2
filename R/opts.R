@@ -918,9 +918,8 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 #'
 #' @param backend Character string indicating the backend to use for fitting
 #' stan models. Supported arguments are "rstan" (default), "cmdstanr" or
-#' "stanli". "stanli" uses the `stanli` package, which needs no C++
-#' toolchain, and supports `method = "sampling"` only (see
-#' [epinow2_stanli_model()]). It cannot recover from a fit reaching
+#' "stanli". "stanli" uses the `stanli` package and supports
+#' `method = "sampling"` only (see [epinow2_stanli_model()]). It cannot recover from a fit reaching
 #' `max_execution_time` (see [stan_sampling_opts()]).
 #'
 #' @param return_fit Logical, defaults to TRUE. Should the fit stan model be

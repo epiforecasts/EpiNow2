@@ -12,9 +12,8 @@ lapply_func(..., backend = "rstan", future.opts = list())
 
 \item{backend}{Character string indicating the backend to use for fitting
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
-"stanli". "stanli" uses the \code{stanli} package, which needs no C++
-toolchain, and supports \code{method = "sampling"} only (see
-\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). It cannot recover from a fit reaching
+"stanli". "stanli" uses the \code{stanli} package and supports
+\code{method = "sampling"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). It cannot recover from a fit reaching
 \code{max_execution_time} (see \code{\link[=stan_sampling_opts]{stan_sampling_opts()}}).}
 }
 \value{
