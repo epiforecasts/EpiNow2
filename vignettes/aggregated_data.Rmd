@@ -72,11 +72,11 @@ The data now have one row per week, with six days missing between consecutive ob
 The model can interpret the missing days in three ways.
 
 - The missing days are treated as not observed (`missing_dates = "ignore"`, the default).
-  The model then compares each weekly total with the expected reports on that same day. For our example, this would yield daily counts that are too high.
+  The model then compares each weekly total with the expected reports on that same day. In the case of our example, this would yield daily counts that are too high.
 - The missing days are treated as zero (`missing_dates = "zero"`).
-  For aggregated data such as in our example this is incorrect because it implies that reporting was done daily but zero cases were observed six days out of seven.
+  For aggregated data such as in our example this is incorrect, as it implies that reporting was done daily but zero cases were observed six days out of seven.
 - The missing days are accumulated (`missing_dates = "accumulate"`).
-  The model adds up its expected reports over missing days and then compares the sum with the days that have data. We need this setting for our example.
+  The model adds up its expected reports over missing days and then compares the sum with data days that are in the data. This is the setting we need for our example.
 
 # Preparing the data
 
@@ -136,7 +136,7 @@ rt <- rt_opts(prior = LogNormal(mean = 2, sd = 1), rw = 7)
 Weekly data have no day-of-week pattern, so we switch off the day-of-week effect in the observation model.
 We reduce the number of samples from the default to keep the run time of this vignette low.
 This should be increased for real analyses.
-Both fits report divergent transitions. The posteriors below have not fully converged and are illustrative only.
+Both fits report divergent transitions, so the posteriors below are illustrative and not fully converged.
 
 
 ``` r
