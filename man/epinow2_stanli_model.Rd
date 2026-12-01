@@ -27,10 +27,9 @@ from.
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
-Prepares a model for \href{https://github.com/seantalts/stanli}{stanli}, which
-compiles Stan programs without a C++ toolchain. stanli builds a model
-together with its data, so the model is built when it is fitted, and
-this returns its code.
+Prepares a model for \href{https://github.com/seantalts/stanli}{stanli}.
+stanli builds a model together with its data, so the model is built when
+it is fitted, and this returns its code.
 
 stanli cannot use the package's C++ header (\code{\link[=epinow2_stan_header]{epinow2_stan_header()}}), so
 the functions it implements are given pure Stan definitions from
