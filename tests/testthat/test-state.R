@@ -201,8 +201,8 @@ test_that("random walk levels point into the stacked levels of all walks", {
       components = list(rw_component(c(5L, 15L)), rw_component(10L))
     )
   ))
-  # runs start at 1 and at every knot; the second walk's three levels follow
-  # the first walk's two
+  # runs start at 1 and at every knot; the second walk's two levels follow
+  # the first walk's three
   expect_identical(out$state_seg_n, array(4L))
   expect_identical(
     out$rw_run_level, array(c(1L, 2L, 2L, 3L, 4L, 4L, 5L, 5L))
