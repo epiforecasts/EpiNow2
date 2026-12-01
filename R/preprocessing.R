@@ -10,7 +10,7 @@
 detect_accumulation_frequency <- function(data, by) {
   patterns <- data[, list(pattern = unique(diff(date))), by = by]
   unique_patterns <- unique(patterns$pattern)
-  if (length(unique_patterns) != 1 || !(unique_patterns > 1)) {
+  if (length(unique_patterns) != 1 || unique_patterns <= 1) {
     return(NULL)
   }
   cli_inform(
