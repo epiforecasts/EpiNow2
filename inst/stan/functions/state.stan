@@ -170,6 +170,10 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
                array[] int gp_n_coef, array[] int gp_M,
                array[] real gp_boundary_scale, array[] int gp_kernel,
                array[] real gp_nu) {
+  // an empty product still allocates and registers its gradient
+  if (num_elements(gp_n_coef) == 0) {
+    return rep_vector(0, 0);
+  }
   vector[sum(gp_n_coef)] spd;
   int pos = 0;
   for (p in 1:num_elements(gp_n_coef)) {
