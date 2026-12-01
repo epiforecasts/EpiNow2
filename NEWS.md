@@ -34,7 +34,7 @@
 
 ## Bug fixes
 
-- A bug was fixed where `fill_missing()` with `missing_dates = "ignore"` detected a fixed accumulation frequency and accumulated the data at the start. Detection now only happens when `missing_dates = "accumulate"`.
+- `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.
 - A bug was fixed where `get_samples()` reported the reporting overdispersion of an `estimate_infections()` fit under the name `R0`.
 - A bug was fixed where `epinow()` accepted an existing file as `target_folder` and failed later while saving results.
 - A bug was fixed where breakpoints supplied in the data still changed Rt after the point from which `rt_opts(future = )` holds it constant. They are now ignored there, as they already were for a random walk set with `rw`.

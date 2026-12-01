@@ -35,11 +35,11 @@
 ##'   then dates are added to the beginning of the data set to get be able to
 ##'   have a sufficient number of modelled observations accumulated onto the
 ##'   first data point. For modelling weekly incidence data this should be set
-##'   to 7. If accumulating and the first data point is not NA and this
-##'   argument is not set, then if `missing_dates` is `"accumulate"` and all
-##'   dates in the data have the same gap this will be taken as initial
-##'   accumulation and a message given to inform the user. If not all gaps are
-##'   the same the first data point will be removed with a warning.
+##'   to 7. If accumulating, the first data point is not NA and this argument
+##'   is not set, then when `missing_dates` is `"accumulate"` and all dates in
+##'   the data have the same gap, that gap is used as the initial accumulation
+##'   and a message informs the user. If the gaps differ, the first data point
+##'   is removed with a warning.
 ##' @param obs_column Character (default: "confirm"). If given, only the column
 ##'   specified here will be used for checking missingness. This is useful if
 ##'   using a data set that has multiple columns of hwich one of them
