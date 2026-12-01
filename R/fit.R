@@ -370,7 +370,7 @@ stanli_sampling <- function(object, data, init = "random", chains = 4,
   # The functions files declare the functions implemented in C++ before
   # stanli_model_code() adds their definitions, which stanli warns about
   model <- withCallingHandlers(
-    stanli::stanli_model(
+    stanli::stanli_model( # nolint: namespace_linter.
       code = object$code, data = data, include_paths = object$include_paths,
       seed = seed
     ),
@@ -392,12 +392,12 @@ stanli_sampling <- function(object, data, init = "random", chains = 4,
       init <- lapply(seq_len(chains), function(chain) init())
     }
     init <- do.call(rbind, lapply(init, function(values) {
-      stanli::unconstrain(
+      stanli::unconstrain( # nolint: namespace_linter.
         model, values, partial = TRUE, ignore_unknown = TRUE
       )
     }))
   }
-  fit <- stanli::sample_model(
+  fit <- stanli::sample_model( # nolint: namespace_linter.
     model,
     chains = chains, chain_id = as.integer(min(chain_id)), seed = seed,
     warmup = iter_warmup,
@@ -411,5 +411,5 @@ stanli_sampling <- function(object, data, init = "random", chains = 4,
   if (!is.null(pars)) {
     exclude <- if (include) setdiff(variables, pars) else pars
   }
-  stanli::as_stanfit(fit, exclude = exclude)
+  stanli::as_stanfit(fit, exclude = exclude) # nolint: namespace_linter.
 }
