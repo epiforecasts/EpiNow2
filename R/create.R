@@ -1328,15 +1328,15 @@ state_window <- function(future, spans_seeding, seeding_time, t, horizon) {
 #' @keywords internal
 state_runs <- function(components, span) {
   has_gp <- any(vapply(components, function(comp) comp$type == "gp", TRUE))
-  start <- if (has_gp) {
+  run_start <- if (has_gp) {
     seq_len(span$n_free)
   } else {
-    knots <- unlist(lapply(components, function(comp) comp$knots))
-    sort(unique(c(1L, knots[knots <= span$n_free])))
+    all_knots <- unlist(lapply(components, function(comp) comp$knots))
+    sort(unique(c(1L, all_knots[all_knots <= span$n_free])))
   }
   list(
-    start = as.integer(start),
-    seg = findInterval(seq_len(span$total), start)
+    start = as.integer(run_start),
+    seg = findInterval(seq_len(span$total), run_start)
   )
 }
 
