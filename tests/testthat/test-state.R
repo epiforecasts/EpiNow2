@@ -212,3 +212,18 @@ test_that("random walk levels point into the stacked levels of all walks", {
     array(c(rep(1:3, c(4L, 10L, 16L)), rep(4:5, c(9L, 21L))))
   )
 })
+
+test_that("breakpoints after the state is held add no random walk steps", {
+  # 30 observed days and a 7-day horizon after seeding, steps on days 5 and 26
+  breakpoints <- rep(0, 37)
+  breakpoints[c(5, 26)] <- 1
+  n_steps <- function(future) {
+    spec <- rt_state_spec(rt_opts(future = future), NULL, breakpoints)
+    stan_params(state_params("R", spec))$n_rw_knots
+  }
+  expect_identical(n_steps("project"), 2L)
+  # held from day 22: the step on day 26 is dropped
+  expect_identical(n_steps(-8L), 1L)
+  # held before the first observed day: Rt is constant throughout
+  expect_identical(n_steps(-40L), 0L)
+})
