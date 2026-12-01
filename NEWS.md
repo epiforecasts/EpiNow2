@@ -2,7 +2,7 @@
 
 ## New features
 
-- `obs_opts()` gains a `type` argument ("incidence" or "prevalence") describing how observations relate to latent infections. `estimate_infections()` can now fit prevalence-type data directly, convolving latent infections with a kernel describing how long each stays in the observed state rather than the density of the reporting delay. Without a `duration`, that kernel is the survival function of the reporting delay (e.g. current infections, entered at infection). `obs_opts()` also gains a `duration` argument, a `<dist_spec>` for the time spent in the state once entered; with it set, the kernel becomes the density of the reporting delay convolved with the complement of the CDF of `duration`, suiting a state entered only after the delay and left later, such as hospital bed occupancy (`delays` describing the delay to admission and `duration` the length of stay). Fitting prevalence-type data requires a generative (`rt`) model: combining `type = "prevalence"` with deconvolution (`rt = NULL`) errors, since deconvolution assumes incidence-type observations.
+- `obs_opts()` gains a `type` argument ("incidence" or "prevalence") describing how observations relate to latent infections. `estimate_infections()` can now fit prevalence-type data directly, convolving latent infections with a kernel describing how long each stays in the observed state rather than the density of the reporting delay. Without a `duration`, that kernel is the survival function of the reporting delay (e.g. current infections, entered at infection). `obs_opts()` also gains a `duration` argument, a `<dist_spec>` for the time spent in the state once entered; with it set, the kernel becomes the density of the reporting delay convolved with the complement of the CDF of `duration`, suiting a state entered only after the delay and left later, such as hospital bed occupancy (`delays` describing the delay to admission and `duration` the length of stay). Fitting prevalence-type data requires a generative (`rt`) model: combining `type = "prevalence"` with deconvolution (`rt = NULL`) errors, since deconvolution assumes incidence-type observations. Infections are seeded over the support of the observation kernel.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes
@@ -39,7 +39,6 @@
 
 ## Bug fixes
 
-- Fixed prevalence fitting to seed infections over the support of the observation kernel.
 - A bug was fixed where `get_samples()` reported the reporting overdispersion of an `estimate_infections()` fit under the name `R0`.
 - A bug was fixed where `epinow()` accepted an existing file as `target_folder` and failed later while saving results.
 - A bug was fixed where breakpoints supplied in the data still changed Rt after the point from which `rt_opts(future = )` holds it constant. They are now ignored there, as they already were for a random walk set with `rw`.
