@@ -72,16 +72,16 @@ The data now have one row per week, with six days missing between consecutive ob
 The model can interpret the missing days in three ways.
 
 - The missing days are treated as not observed (`missing_dates = "ignore"`, the default).
-  The model then compares each weekly total with the expected reports on that same day. In the case of our example, this would yield daily counts that are too high.
+  The model then compares each weekly total with the expected reports on that same day. For our example, this would yield daily counts that are too high.
 - The missing days are treated as zero (`missing_dates = "zero"`).
-  For aggregated data such as in our example this is incorrect, as it implies that reporting was done daily but zero cases were observed six days out of seven.
+  For aggregated data such as in our example this is incorrect because it implies that reporting was done daily but zero cases were observed six days out of seven.
 - The missing days are accumulated (`missing_dates = "accumulate"`).
-  The model adds up its expected reports over missing days and then compares the sum with data days that are in the data. This is the setting we need for our example.
+  The model adds up its expected reports over missing days and then compares the sum with the days that have data. We need this setting for our example.
 
 # Preparing the data
 
-In order to use the `missing_dates = "accumulate"` setting we need to tell the model which days are accumulated, and which contain data.
-For this, we use the `fill_missing()` function which adds the dates that are missing between observations and an `accumulate` column, which is `TRUE` for days whose expected reports are added to the next observation.
+To use the `missing_dates = "accumulate"` setting we need to tell the model which days are accumulated and which contain data.
+For this, we use the `fill_missing()` function. It adds the dates missing between observations and an `accumulate` column that is `TRUE` for days whose expected reports are added to the next observation.
 This column can also be set directly to reflect irregular or changing reporting patterns.
 We also need to tell the model how many days are accumulated up to the first data point.
 In our case, the first weekly total is the sum of the seven days up to and including its date, so we set `initial_accumulate = 7` to add those days at the start.
@@ -111,7 +111,7 @@ head(weekly_acc, 10)
 ```
 
 Days with `accumulate = TRUE` have `NA` observations and do not enter the likelihood.
-Only the weekly total on the last day of each week does, and is compared with the model's expected reports summed over that week.
+Only the weekly total on the last day of each week does, and is compared with the expected reports of the model summed over that week.
 
 For comparison we also prepare the data so that the missing days are ignored, which is what happens when no `accumulate` column is supplied.
 
@@ -222,7 +222,7 @@ ggplot(infections, aes(x = date, fill = model)) +
 ![plot of chunk compare-infections](aggregated_data-compare-infections-1.png)
 
 When the missing days are ignored, the model compares each weekly total with a single day of expected reports.
-Because of this, the corresponding estimates are much higher.
+The corresponding estimates are therefore much higher.
 When accumulating, on the other hand, estimates can be read against the daily data, shown as points.
 
 The reproduction number estimates are similar in shape because the two models mostly differ by a constant scale, but the accumulating fit gives lower values in the weeks around the peak and wider intervals towards the end.
