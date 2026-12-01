@@ -18,40 +18,14 @@
  * points, and holds its last value over the rest of the forecast horizon.
  * With `future = "project"` the free window is the whole trajectory.
  *
- * The deviations of all components are computed first, per component type,
- * and stacked in one vector (`rw_devs()`, `gp_devs()`); each state then sums
- * its own components (`get_all_states()`).
+ * A random walk is constant between its knots, so it is kept as its levels
+ * (`rw_levels()`) rather than as a deviation at every time point; a Gaussian
+ * process is a deviation at every time point (`gp_devs()`). Each state sums
+ * its components over runs of time points on which it is constant and applies
+ * the inverse link once per run (`get_all_states()`).
  *
  * @ingroup estimates_smoothing
  */
-
-/**
- * Random walk deviation stepping at given time points
- *
- * @param n_free Window over which the walk varies
- * @param steps Random walk steps, one per knot
- * @param knots Ascending time points (within the window) at which a step
- *   applies
- * @return A link-scale deviation of length `n_free`, zero before the first
- *   knot
- *
- * @ingroup estimates_smoothing
- */
-vector rw_dev(int n_free, vector steps, array[] int knots) {
-  vector[n_free] dev = rep_vector(0, n_free);
-  int n_steps = num_elements(steps);
-  if (n_steps > 0) {
-    vector[n_steps + 1] levels = append_row(0, cumulative_sum(steps));
-    int k = 1; // one more than the number of knots passed
-    for (i in 1:n_free) {
-      while (k <= n_steps && knots[k] <= i) {
-        k += 1;
-      }
-      dev[i] = levels[k];
-    }
-  }
-  return dev;
-}
 
 /**
  * Number of time points a Gaussian process is evaluated at
@@ -108,53 +82,55 @@ real centring_shift(vector dev, int n_centre) {
 /**
  * Trajectory from a level and a summed link-scale deviation
  *
- * @param t Total trajectory length
- * @param n_free Free window; the trajectory holds its last value after it
+ * The trajectory is constant over runs of time points (the levels of a random
+ * walk, and the time points after the free window), so the deviation is given
+ * per run, the inverse link is applied once per run, and the result is spread
+ * over the time points.
+ *
  * @param level Level on the natural scale
- * @param dev Summed link-scale deviation over the free window
+ * @param dev Summed link-scale deviation, one value per run
  * @param shift Centring shift, subtracted from the level on the link scale
  * @param link Link function (0 = log)
- * @return A vector of length `t` on the natural scale
+ * @param seg Run of each time point of the trajectory
+ * @return A vector of length `num_elements(seg)` on the natural scale
  *
  * @ingroup estimates_smoothing
  */
-vector assemble_state(int t, int n_free, real level, vector dev, real shift,
-                      int link) {
+vector assemble_state(real level, vector dev, real shift, int link,
+                      array[] int seg) {
   real intercept = link == 0 ? log(level) : level;
-  vector[t] x;
-  x[1:n_free] = (intercept - shift) + dev;
-  if (t > n_free) {
-    x[(n_free + 1):t] = rep_vector(x[n_free], t - n_free);
+  vector[num_elements(dev)] x = (intercept - shift) + dev;
+  if (link == 0) {
+    x = exp(x);
   }
-  return link == 0 ? exp(x) : x;
+  return x[seg];
 }
 
 /**
- * Deviations of all random walk components, stacked
+ * Levels of all random walks, stacked
+ *
+ * A random walk starts at zero and adds one step at each of its knots, so a
+ * walk with `n` steps takes `n + 1` levels.
  *
  * @param steps Random walk steps of all components, stacked
- * @param rw_n_free Free window of each random walk
  * @param rw_n_steps Number of steps of each random walk
- * @param rw_knots_offset Offset of each random walk's knots in `rw_knots`
- * @param rw_knots Knots of all random walks, stacked
- * @return The deviation of each random walk (of length `rw_n_free`), stacked
+ * @return The levels of each random walk (`rw_n_steps + 1` of them), stacked
  *
  * @ingroup estimates_smoothing
  */
-vector rw_devs(vector steps, array[] int rw_n_free, array[] int rw_n_steps,
-               array[] int rw_knots_offset, array[] int rw_knots) {
-  vector[sum(rw_n_free)] devs;
-  int dev_pos = 0;
+vector rw_levels(vector steps, array[] int rw_n_steps) {
+  int n_rw = num_elements(rw_n_steps);
+  vector[sum(rw_n_steps) + n_rw] levels;
+  int level_pos = 0;
   int step_pos = 0;
-  for (p in 1:num_elements(rw_n_free)) {
-    devs[(dev_pos + 1):(dev_pos + rw_n_free[p])] = rw_dev(
-      rw_n_free[p], segment(steps, step_pos + 1, rw_n_steps[p]),
-      segment(rw_knots, rw_knots_offset[p] + 1, rw_n_steps[p])
+  for (p in 1:n_rw) {
+    levels[(level_pos + 1):(level_pos + rw_n_steps[p] + 1)] = append_row(
+      0, cumulative_sum(segment(steps, step_pos + 1, rw_n_steps[p]))
     );
-    dev_pos += rw_n_free[p];
+    level_pos += rw_n_steps[p] + 1;
     step_pos += rw_n_steps[p];
   }
-  return devs;
+  return levels;
 }
 
 /**
@@ -208,56 +184,95 @@ vector gp_devs(vector eta, vector alpha, vector rho, array[] matrix phi,
 /**
  * Trajectories of all states, stacked
  *
- * Each state sums the deviations of its components onto its level, centring
- * the components that act on first differences.
+ * Each state sums its components over its runs (see `assemble_state()`) and
+ * centres the components that act on first differences over its centring
+ * window. A random walk contributes its level at each run and is centred on
+ * its levels over the centring window; a Gaussian process contributes its
+ * deviation, as a state with one has a run at every free time point.
+ * Components are taken in order, so the position of each in the stacked
+ * random walk indices and Gaussian process deviations follows from the sizes.
  *
  * @param state_level Level of each state on the natural scale
- * @param comp_devs Deviations of all components, stacked (see
- *   `component_dev_offsets()`)
- * @param comp_dev_offset Offset of each component's deviation in `comp_devs`
+ * @param rw_levels Levels of all random walks, stacked (see `rw_levels()`)
+ * @param gp_devs Deviations of all Gaussian processes, stacked (see
+ *   `gp_devs()`)
+ * @param comp_type Type of each component (0 = random walk, 1 = Gaussian
+ *   process)
  * @param comp_diff 1 if a component acts on first differences
+ * @param rw_run_level Position in `rw_levels` of each random walk's level at
+ *   each run of its state, stacked
+ * @param rw_centre_level Position in `rw_levels` of each random walk's level
+ *   at each time point of its state's centring window, stacked
+ * @param gp_n_free Free window of each Gaussian process
  * @param state_total Trajectory length of each state
- * @param state_n_free Free window of each state
  * @param state_n_centre Centring window of each state
- * @param state_comp_offset Offset of each state's first component
  * @param state_comp_n Number of components of each state
  * @param state_link Link of each state (0 = log)
+ * @param state_seg_n Number of runs of each state
+ * @param state_seg Run of each time point, stacked by state
  * @return The trajectory of each state (of length `state_total`), stacked
  *
  * @ingroup estimates_smoothing
  */
-vector get_all_states(vector state_level, vector comp_devs,
-                      array[] int comp_dev_offset, array[] int comp_diff,
-                      array[] int state_total, array[] int state_n_free,
-                      array[] int state_n_centre,
-                      array[] int state_comp_offset, array[] int state_comp_n,
-                      array[] int state_link) {
+vector get_all_states(vector state_level, vector rw_levels, vector gp_devs,
+                      array[] int comp_type, array[] int comp_diff,
+                      array[] int rw_run_level, array[] int rw_centre_level,
+                      array[] int gp_n_free, array[] int state_total,
+                      array[] int state_n_centre, array[] int state_comp_n,
+                      array[] int state_link, array[] int state_seg_n,
+                      array[] int state_seg) {
   vector[sum(state_total)] states;
-  int pos = 0;
+  int pos = 0; // position in the stacked trajectories and runs of time points
+  int c = 0; // component
+  int run_pos = 0; // position in the stacked random walk indices
+  int centre_pos = 0;
+  int gp = 0; // Gaussian process
+  int gp_pos = 0;
   for (s in 1:num_elements(state_total)) {
     int t = state_total[s];
-    int nf = state_n_free[s];
+    int n_runs = state_seg_n[s];
+    int n_centre = state_n_centre[s];
     if (state_comp_n[s] == 0) {
       states[(pos + 1):(pos + t)] = rep_vector(state_level[s], t);
     } else {
-      vector[nf] dev;
+      vector[n_runs] dev;
       real shift = 0;
       for (k in 1:state_comp_n[s]) {
-        int c = state_comp_offset[s] + k;
-        vector[nf] comp = segment(comp_devs, comp_dev_offset[c] + 1, nf);
-        // starting the sum from the first component rather than from zero
-        // saves an autodiff variable per time point
-        if (k == 1) {
-          dev = comp;
+        c += 1;
+        if (comp_type[c] == 0) {
+          // integer arrays are sliced by range rather than with segment(),
+          // which copies element by element; starting the sum from the first
+          // component rather than from zero saves an autodiff variable per run
+          if (k == 1) {
+            dev = rw_levels[rw_run_level[(run_pos + 1):(run_pos + n_runs)]];
+          } else {
+            dev += rw_levels[rw_run_level[(run_pos + 1):(run_pos + n_runs)]];
+          }
+          if (comp_diff[c] == 1) {
+            shift += sum(rw_levels[
+              rw_centre_level[(centre_pos + 1):(centre_pos + n_centre)]
+            ]) / n_centre;
+          }
+          run_pos += n_runs;
+          centre_pos += n_centre;
         } else {
-          dev += comp;
-        }
-        if (comp_diff[c] == 1) {
-          shift += centring_shift(comp, state_n_centre[s]);
+          gp += 1;
+          if (k == 1) {
+            dev = segment(gp_devs, gp_pos + 1, gp_n_free[gp]);
+          } else {
+            dev += segment(gp_devs, gp_pos + 1, gp_n_free[gp]);
+          }
+          if (comp_diff[c] == 1) {
+            shift += centring_shift(
+              segment(gp_devs, gp_pos + 1, gp_n_free[gp]), n_centre
+            );
+          }
+          gp_pos += gp_n_free[gp];
         }
       }
       states[(pos + 1):(pos + t)] = assemble_state(
-        t, nf, state_level[s], dev, shift, state_link[s]
+        state_level[s], dev, shift, state_link[s],
+        state_seg[(pos + 1):(pos + t)]
       );
     }
     pos += t;
@@ -324,37 +339,6 @@ void rw_steps_lp(vector steps, vector rw_sd, array[] int rw_n_steps) {
     }
     pos += rw_n_steps[p];
   }
-}
-
-/**
- * Offset of each component's deviation in the stacked deviations
- *
- * The random walk deviations come first, then the Gaussian process ones.
- *
- * @param comp_type Type of each component (0 = random walk, 1 = Gaussian
- *   process)
- * @param comp_pos Index of each component among those of its type
- * @param rw_n_free Free window of each random walk
- * @param gp_n_free Free window of each Gaussian process
- * @return The offset of each component
- *
- * @ingroup estimates_smoothing
- */
-array[] int component_dev_offsets(array[] int comp_type, array[] int comp_pos,
-                                  array[] int rw_n_free,
-                                  array[] int gp_n_free) {
-  int n = num_elements(comp_type);
-  array[num_elements(rw_n_free)] int rw_offset = ragged_offsets(rw_n_free);
-  array[num_elements(gp_n_free)] int gp_offset = ragged_offsets(gp_n_free);
-  array[n] int dev_offset;
-  for (c in 1:n) {
-    if (comp_type[c] == 0) {
-      dev_offset[c] = rw_offset[comp_pos[c]];
-    } else {
-      dev_offset[c] = sum(rw_n_free) + gp_offset[comp_pos[c]];
-    }
-  }
-  return dev_offset;
 }
 
 /**

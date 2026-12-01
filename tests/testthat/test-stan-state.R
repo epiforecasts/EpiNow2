@@ -1,20 +1,10 @@
 skip_on_cran()
 skip_on_os("windows")
 
-test_that("rw_dev steps on the knot days", {
-  steps <- c(0.5, -0.2)
-  dev <- rw_dev(n_free = 8, steps = steps, knots = c(3L, 6L))
-  expect_equal(dev, c(0, 0, 0.5, 0.5, 0.5, 0.3, 0.3, 0.3))
-  expect_equal(rw_dev(4, numeric(0), integer(0)), rep(0, 4))
-})
-
-test_that("rw_dev matches a legacy rw = 7 breakpoint vector", {
-  steps <- c(0.5, -0.2)
-  n <- 20
-  dev <- rw_dev(n_free = n, steps = steps, knots = as.integer(seq(7, n, 7)))
-  # previous implementation: level index floor(i / rw)
-  levels <- c(0, cumsum(steps))[floor(seq_len(n) / 7) + 1]
-  expect_equal(dev, levels)
+test_that("rw_levels stacks each walk's levels from zero", {
+  levels <- rw_levels(c(0.5, -0.2, 0.1), c(2L, 1L))
+  expect_equal(levels, c(0, 0.5, 0.3, 0, 0.1))
+  expect_equal(rw_levels(numeric(0), 0L), 0)
 })
 
 test_that("a differenced gp_dev starts at zero and sums the increments", {
@@ -51,7 +41,7 @@ test_that("centring_shift is the mean over the centring window", {
 test_that("assemble_state holds the last value beyond the free window", {
   dev <- seq(0, 0.9, by = 0.1)
   traj <- assemble_state(
-    t = 15, n_free = 10, level = 1, dev = dev, shift = 0, link = 0
+    level = 1, dev = dev, shift = 0, link = 0, seg = c(1:10, rep(10L, 5))
   )
   expect_length(traj, 15)
   expect_equal(traj[1:10], exp(dev))
@@ -61,22 +51,19 @@ test_that("assemble_state holds the last value beyond the free window", {
 test_that("assemble_state subtracts the centring shift from the level", {
   dev <- c(0, 0.2, 0.5, 0.1)
   traj <- assemble_state(
-    t = 4, n_free = 4, level = 2, dev = dev, shift = centring_shift(dev, 3),
-    link = 0
+    level = 2, dev = dev, shift = centring_shift(dev, 3), link = 0, seg = 1:4
   )
   expect_equal(log(traj), log(2) + dev - mean(dev[1:3]))
 })
 
-test_that("rw_devs stacks the deviation of each random walk", {
-  steps <- c(0.5, -0.2, 0.1)
-  devs <- rw_devs(
-    steps, rw_n_free = c(5L, 4L), rw_n_steps = c(2L, 1L),
-    rw_knots_offset = c(0L, 2L), rw_knots = c(2L, 4L, 3L)
+test_that("assemble_state spreads each run over its time points", {
+  # a random walk with knots at 3 and 5: three runs, the last held
+  dev <- c(0, 0.4, -0.1)
+  traj <- assemble_state(
+    level = 1.5, dev = dev, shift = 0.1, link = 0,
+    seg = c(1L, 1L, 2L, 2L, 3L, 3L, 3L)
   )
-  expect_equal(
-    devs,
-    c(rw_dev(5, steps[1:2], c(2L, 4L)), rw_dev(4, steps[3], 3L))
-  )
+  expect_equal(traj, 1.5 * exp(dev[c(1, 1, 2, 2, 3, 3, 3)] - 0.1))
 })
 
 test_that("gp_devs stacks each GP on its own padded basis", {
@@ -134,30 +121,45 @@ test_that("gp_devs halves M for the periodic kernel's doubled coefficients", {
 })
 
 test_that("get_all_states sums components and centres differenced ones", {
-  # state 1: a stationary and a differenced component; state 2: no
-  # components; state 3: a random walk held after its free window
-  comp_devs <- c(
-    0.1, -0.2, 0.3, 0.0, # stationary, state 1
-    0, 0.2, 0.5, 0.4, # differenced, state 1
-    0, 0, 0.3 # random walk, state 3
-  )
+  # state 1: a stationary and a differenced Gaussian process; state 2: no
+  # components; state 3: a random walk stepping at time 3 of its 3-day free
+  # window, held over the 2 time points after it
+  stationary <- c(0.1, -0.2, 0.3, 0.0)
+  differenced <- c(0, 0.2, 0.5, 0.4)
   states <- get_all_states(
-    state_level = c(2, 3, 1.5), comp_devs = comp_devs,
-    comp_dev_offset = c(0L, 4L, 8L), comp_diff = c(0L, 1L, 1L),
-    state_total = c(4L, 2L, 5L), state_n_free = c(4L, 2L, 3L),
-    state_n_centre = c(3L, 2L, 3L), state_comp_offset = c(0L, 2L, 2L),
-    state_comp_n = c(2L, 0L, 1L), state_link = c(0L, 0L, 0L)
+    state_level = c(2, 3, 1.5), rw_levels = c(0, 0.3),
+    gp_devs = c(stationary, differenced), comp_type = c(1L, 1L, 0L),
+    comp_diff = c(0L, 1L, 1L), rw_run_level = c(1L, 2L),
+    rw_centre_level = c(1L, 1L, 2L), gp_n_free = c(4L, 4L),
+    state_total = c(4L, 2L, 5L), state_n_centre = c(3L, 2L, 3L),
+    state_comp_n = c(2L, 0L, 1L), state_link = c(0L, 0L, 0L),
+    state_seg_n = c(4L, 1L, 2L),
+    state_seg = c(1:4, 1L, 1L, 1L, 1L, 2L, 2L, 2L)
   )
-  differenced <- comp_devs[5:8]
-  rw <- comp_devs[9:11]
+  rw <- c(0, 0, 0.3)
   expect_equal(
     states,
     c(
-      2 * exp(comp_devs[1:4] + differenced - mean(differenced[1:3])),
+      2 * exp(stationary + differenced - mean(differenced[1:3])),
       rep(3, 2),
       1.5 * exp(c(rw, rw[3], rw[3]) - mean(rw))
     )
   )
+})
+
+test_that("get_all_states adds random walks that step at different times", {
+  # walk A steps by 0.2 at time 2 and walk B by -0.1 at time 3: three runs
+  a <- c(0, 0.2, 0.2, 0.2)
+  b <- c(0, 0, -0.1, -0.1)
+  states <- get_all_states(
+    state_level = 2, rw_levels = c(0, 0.2, 0, -0.1), gp_devs = numeric(0),
+    comp_type = c(0L, 0L), comp_diff = c(1L, 1L),
+    rw_run_level = c(1L, 2L, 2L, 3L, 3L, 4L),
+    rw_centre_level = c(1L, 2L, 2L, 3L, 3L, 4L), gp_n_free = integer(0),
+    state_total = 4L, state_n_centre = 3L, state_comp_n = 2L,
+    state_link = 0L, state_seg_n = 3L, state_seg = c(1L, 2L, 3L, 3L)
+  )
+  expect_equal(states, 2 * exp(a + b - mean(a[1:3]) - mean(b[1:3])))
 })
 
 test_that("state_slice reads a parameter's trajectory or a constant", {
@@ -166,16 +168,6 @@ test_that("state_slice reads a parameter's trajectory or a constant", {
   expect_equal(state_slice(4L, 2L, 9, states, c(1L, 4L), offsets), c(0.8, 0.9))
   expect_equal(state_slice(2L, 3L, 9, states, c(1L, 4L), offsets), rep(9, 3))
   expect_equal(state_initial_values(states, offsets), c(1.2, 0.8))
-})
-
-test_that("component_dev_offsets puts random walks before GPs", {
-  expect_identical(
-    component_dev_offsets(
-      comp_type = c(1L, 0L, 0L, 1L), comp_pos = c(1L, 1L, 2L, 2L),
-      rw_n_free = c(5L, 3L), gp_n_free = c(4L, 6L)
-    ),
-    c(8L, 0L, 5L, 12L)
-  )
 })
 
 test_that("gp_coefficients doubles the periodic kernel's coefficients", {

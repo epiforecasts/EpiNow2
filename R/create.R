@@ -1163,11 +1163,13 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     n_states = 0L, state_param_id = integer(0), state_link = integer(0),
     state_prior_on = integer(0), state_total = integer(0),
     state_n_free = integer(0), state_n_centre = integer(0),
-    state_comp_n = integer(0),
-    n_components = 0L, comp_type = integer(0), comp_pos = integer(0),
-    comp_diff = integer(0),
-    n_rw_components = 0L, rw_sd_id = integer(0), rw_n_free = integer(0),
+    state_comp_n = integer(0), state_seg_n = integer(0),
+    state_seg = integer(0),
+    n_components = 0L, comp_type = integer(0), comp_diff = integer(0),
+    n_rw_components = 0L, rw_sd_id = integer(0),
     n_rw_knots = 0L, rw_knots_n = integer(0), rw_knots = integer(0),
+    n_rw_runs = 0L, rw_run_level = integer(0),
+    n_rw_centre = 0L, rw_centre_level = integer(0),
     n_gp_components = 0L, gp_alpha_id = integer(0), gp_rho_id = integer(0),
     gp_n_free = integer(0), gp_diff = integer(0), gp_M = integer(0),
     gp_boundary_scale = numeric(0), gp_kernel = integer(0),
@@ -1215,6 +1217,9 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     out$state_n_free <- c(out$state_n_free, span$n_free)
     out$state_n_centre <- c(out$state_n_centre, span$n_centre)
     out$state_comp_n <- c(out$state_comp_n, length(state$components))
+    runs <- state_runs(state$components, span)
+    out$state_seg_n <- c(out$state_seg_n, length(runs$start))
+    out$state_seg <- c(out$state_seg, runs$seg)
 
     for (comp in state$components) {
       first_id <- length(params) + length(hyper_params) + 1L
@@ -1223,12 +1228,23 @@ create_state_data <- function(params, seeding_time, t, horizon) {
       if (comp$type == "rw") {
         out$n_rw_components <- out$n_rw_components + 1L
         out$comp_type <- c(out$comp_type, 0L)
-        out$comp_pos <- c(out$comp_pos, out$n_rw_components)
         kept_knots <- comp$knots[comp$knots <= span$n_free]
+        ## the levels of earlier walks come first in the stacked levels, one
+        ## more per walk than its number of knots
+        level_offset <- length(out$rw_knots) + length(out$rw_knots_n)
         out$rw_sd_id <- c(out$rw_sd_id, first_id)
-        out$rw_n_free <- c(out$rw_n_free, span$n_free)
         out$rw_knots_n <- c(out$rw_knots_n, length(kept_knots))
         out$rw_knots <- c(out$rw_knots, kept_knots)
+        ## level of the walk at each run and over the centring window: one
+        ## more than the number of knots passed
+        out$rw_run_level <- c(
+          out$rw_run_level,
+          level_offset + 1L + findInterval(runs$start, kept_knots)
+        )
+        out$rw_centre_level <- c(
+          out$rw_centre_level,
+          level_offset + 1L + findInterval(seq_len(span$n_centre), kept_knots)
+        )
         hyper_params <- c(
           hyper_params, list(make_param("bp_sd", comp$sd, lower_bound = 0))
         )
@@ -1246,7 +1262,6 @@ create_state_data <- function(params, seeding_time, t, horizon) {
         basis <- gp_basis_settings(gp, n_points, gp_type)
         out$n_gp_components <- out$n_gp_components + 1L
         out$comp_type <- c(out$comp_type, 1L)
-        out$comp_pos <- c(out$comp_pos, out$n_gp_components)
         out$gp_alpha_id <- c(out$gp_alpha_id, first_id)
         out$gp_rho_id <- c(out$gp_rho_id, first_id + 1L)
         out$gp_n_free <- c(out$gp_n_free, span$n_free)
@@ -1264,6 +1279,8 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     }
   }
   out$n_rw_knots <- length(out$rw_knots)
+  out$n_rw_runs <- length(out$rw_run_level)
+  out$n_rw_centre <- length(out$rw_centre_level)
   ## stan expects arrays even of length one
   counts <- startsWith(names(out), "n_")
   out[!counts] <- lapply(out[!counts], array)
@@ -1294,6 +1311,32 @@ state_window <- function(future, spans_seeding, seeding_time, t, horizon) {
   list(
     total = as.integer(total), n_free = as.integer(n_free),
     n_centre = as.integer(min(total - horizon, n_free))
+  )
+}
+
+#' Runs of time points over which a state is constant
+#'
+#' A state with a Gaussian process varies at every time point of its free
+#' window. One made only of random walks changes only at their knots. Either
+#' way it holds its last value after the free window. The Stan model applies
+#' the inverse link once per run rather than once per time point.
+#'
+#' @param components The components of the state (see [new_state()]).
+#' @param span The windows of the state, from [state_window()].
+#' @return A list with `start`, the first time point of each run, and `seg`,
+#'   the run of each time point of the trajectory.
+#' @keywords internal
+state_runs <- function(components, span) {
+  has_gp <- any(vapply(components, function(comp) comp$type == "gp", TRUE))
+  start <- if (has_gp) {
+    seq_len(span$n_free)
+  } else {
+    knots <- unlist(lapply(components, function(comp) comp$knots))
+    sort(unique(c(1L, knots[knots <= span$n_free])))
+  }
+  list(
+    start = as.integer(start),
+    seg = findInterval(seq_len(span$total), start)
   )
 }
 

@@ -45,14 +45,18 @@ test_that("create_stan_params emits random walk state data", {
   expect_identical(out$state_link, array(0L))
   expect_identical(out$state_comp_n, array(1L))
   expect_identical(out$comp_type, array(0L))
-  expect_identical(out$comp_pos, array(1L))
   expect_identical(out$comp_diff, array(1L))
   expect_identical(out$n_rw_components, 1L)
   expect_identical(out$n_gp_components, 0L)
   # the knot after the free window (30 days) is dropped
-  expect_identical(out$rw_n_free, array(30L))
   expect_identical(out$rw_knots_n, array(2L))
   expect_identical(out$rw_knots, array(c(5L, 15L)))
+  # the state is constant from each knot, so it has a run per walk level
+  expect_identical(out$state_seg_n, array(3L))
+  expect_identical(out$rw_run_level, array(1:3))
+  expect_identical(
+    out$rw_centre_level, array(rep(1:3, c(4L, 10L, 16L)))
+  )
   # the step sd is a parameter of its own, after the level
   expect_identical(out$rw_sd_id, array(2L))
   expect_identical(out$param_id_bp_sd, 2L)
@@ -86,7 +90,6 @@ test_that("create_stan_params emits a composed GP and random walk state", {
   expect_identical(out$n_components, 2L)
   expect_identical(out$state_comp_n, array(2L))
   expect_identical(out$comp_type, array(c(1L, 0L)))
-  expect_identical(out$comp_pos, array(c(1L, 1L)))
   expect_identical(out$comp_diff, array(c(1L, 1L)))
   expect_identical(out$state_prior_on, array(1L))
   expect_identical(c(out$gp_alpha_id, out$gp_rho_id, out$rw_sd_id), 2:4)
@@ -164,4 +167,48 @@ test_that("create_stan_params is a no-op without states", {
   expect_identical(out$n_rw_components, 0L)
   expect_identical(out$n_gp_components, 0L)
   expect_identical(out$trajectory_param_id, array(1L))
+})
+
+test_that("state_runs splits a state into runs on which it is constant", {
+  span <- list(total = 8L, n_free = 6L, n_centre = 6L)
+  rw_only <- state_runs(list(rw_component(c(3L, 5L, 7L))), span)
+  expect_identical(rw_only$start, c(1L, 3L, 5L))
+  expect_identical(rw_only$seg, c(1L, 1L, 2L, 2L, 3L, 3L, 3L, 3L))
+  with_gp <- state_runs(
+    list(gp_component(gp_opts(), diff = FALSE), rw_component(3L)), span
+  )
+  expect_identical(with_gp$start, 1:6)
+  expect_identical(with_gp$seg, c(1:6, 6L, 6L))
+})
+
+test_that("random walk levels match the breakpoint index of rw = 7", {
+  out <- stan_params(state_params(
+    "R", new_state(
+      Normal(0.5, 0.1), components = list(rw_component(seq(7L, 28L, 7L)))
+    )
+  ))
+  # previous implementation: level index floor(i / rw) + 1 at each day
+  expect_identical(
+    as.integer(out$rw_centre_level), as.integer(floor(seq_len(30) / 7) + 1)
+  )
+  expect_identical(as.integer(out$rw_run_level), 1:5)
+})
+
+test_that("random walk levels point into the stacked levels of all walks", {
+  out <- stan_params(state_params(
+    "R", new_state(
+      Normal(0.5, 0.1),
+      components = list(rw_component(c(5L, 15L)), rw_component(10L))
+    )
+  ))
+  # runs start at 1 and at every knot; the second walk's three levels follow
+  # the first walk's two
+  expect_identical(out$state_seg_n, array(4L))
+  expect_identical(
+    out$rw_run_level, array(c(1L, 2L, 2L, 3L, 4L, 4L, 5L, 5L))
+  )
+  expect_identical(
+    out$rw_centre_level,
+    array(c(rep(1:3, c(4L, 10L, 16L)), rep(4:5, c(9L, 21L))))
+  )
 })

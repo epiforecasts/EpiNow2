@@ -50,16 +50,11 @@ transformed data {
     initial_infections_guess = 0;
   }
 
-  // time-varying states (see functions/state.stan): where each state, its
-  // components and their deviations sit in the stacked vectors, and the
-  // Gaussian process bases, which depend on data only
+  // time-varying states (see functions/state.stan): where each state sits in
+  // the stacked trajectories, and the Gaussian process bases, which depend on
+  // data only
   array[n_states] int state_offset = ragged_offsets(state_total);
-  array[n_states] int state_comp_offset = ragged_offsets(state_comp_n);
-  array[n_rw_components] int rw_knots_offset = ragged_offsets(rw_knots_n);
   array[n_gp_components] int gp_n_coef = gp_coefficients(gp_kernel, gp_M);
-  array[n_components] int comp_dev_offset = component_dev_offsets(
-    comp_type, comp_pos, rw_n_free, gp_n_free
-  );
   int max_gp_points = max(append_array({1}, gp_n_free));
   int max_gp_coef = max(append_array({1}, gp_n_coef));
   array[n_gp_components] matrix[max_gp_points, max_gp_coef] gp_phi =
@@ -121,22 +116,19 @@ transformed parameters {
 
   // time-varying states: Rt, or the scaling of the shifted reported cases
   profile("states") {
-    vector[sum(rw_n_free) + sum(gp_n_free)] comp_devs = append_row(
-      rw_devs(
-        state_rw_steps, rw_n_free, rw_knots_n, rw_knots_offset, rw_knots
-      ),
-      gp_devs(
-        state_gp_eta, state_gp_alpha, state_gp_rho, gp_phi, gp_n_free, gp_diff,
-        gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
-      )
-    );
     vector[sum(state_total)] states = get_all_states(
       get_params(
         state_param_id, params_fixed_lookup, params_variable_lookup,
         params_value, params
       ),
-      comp_devs, comp_dev_offset, comp_diff, state_total, state_n_free,
-      state_n_centre, state_comp_offset, state_comp_n, state_link
+      rw_levels(state_rw_steps, rw_knots_n),
+      gp_devs(
+        state_gp_eta, state_gp_alpha, state_gp_rho, gp_phi, gp_n_free, gp_diff,
+        gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
+      ),
+      comp_type, comp_diff, rw_run_level, rw_centre_level, gp_n_free,
+      state_total, state_n_centre, state_comp_n, state_link, state_seg_n,
+      state_seg
     );
     state_init = state_initial_values(states, state_offset);
     if (estimate_r) {
