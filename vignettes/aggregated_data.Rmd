@@ -136,6 +136,7 @@ rt <- rt_opts(prior = LogNormal(mean = 2, sd = 1), rw = 7)
 Weekly data have no day-of-week pattern, so we switch off the day-of-week effect in the observation model.
 We reduce the number of samples from the default to keep the run time of this vignette low.
 This should be increased for real analyses.
+Both fits report divergent transitions, so the posteriors below are illustrative and not fully converged.
 
 
 ``` r
