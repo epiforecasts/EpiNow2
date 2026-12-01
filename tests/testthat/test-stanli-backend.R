@@ -229,14 +229,21 @@ test_that("max_execution_time limits the elapsed time of parallel stanli chains"
       seed = 1, refresh = 0
     )
   }
-  used <- system.time(sample())
+  used <- system.time(draws <- sample())
+  fit <- stanli::as_stanfit(draws)
   cpu <- used[["user.self"]] + used[["sys.self"]]
-  skip_if(cpu < 2 * used[["elapsed"]], "the chains do not run in parallel")
+  skip_if(cpu < 3 * used[["elapsed"]], "the chains do not run in parallel")
+  # Only the sampling is timed, so the limit compares like with like
   local_mocked_bindings(
-    stanli_sampling = function(...) stanli::as_stanfit(sample())
+    stanli_sampling = function(...) {
+      sample()
+      fit
+    }
   )
-  # Between the elapsed and the CPU time of the chains
-  max_time <- sqrt(cpu * used[["elapsed"]])
+  # Halfway between the elapsed and the CPU time of the chains: at least
+  # twice the elapsed time, and well below the time if CPU time counted. A
+  # stanli fit that reaches the limit ends the R session.
+  max_time <- (cpu + used[["elapsed"]]) / 2
   expect_s4_class(
     fit_model_with_nuts(
       stanli_args,
