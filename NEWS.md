@@ -3,6 +3,7 @@
 ## New features
 
 - `obs_opts()` gains a `type` argument ("incidence" or "prevalence") describing how observations relate to latent infections. `estimate_infections()` can now fit prevalence-type data directly, convolving latent infections with a kernel describing how long each stays in the observed state rather than the density of the reporting delay. Without a `duration`, that kernel is the survival function of the reporting delay (e.g. current infections, entered at infection). `obs_opts()` also gains a `duration` argument, a `<dist_spec>` for the time spent in the state once entered; with it set, the kernel becomes the density of the reporting delay convolved with the complement of the CDF of `duration`, suiting a state entered only after the delay and left later, such as hospital bed occupancy (`delays` describing the delay to admission and `duration` the length of stay). Fitting prevalence-type data requires a generative (`rt`) model: combining `type = "prevalence"` with deconvolution (`rt = NULL`) errors, since deconvolution assumes incidence-type observations.
+- `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes
 
@@ -63,6 +64,7 @@
 - Documented input consistency requirements that were previously only enforced in code but not spelled out in the function documentation, and what happens when they are not met: the distribution family and finite-maximum requirements checked by `gt_opts()`, `delay_opts()` and `trunc_opts()`; the zero-first-element requirement for nonparametric generation times; the rejection of `rt_opts(pop_period = "all")` without a non-zero `pop`, and the separate warning issued when a fixed `pop` is smaller than the cumulative case count; the requirement that `opts_list()` overrides be named by region, and that unmatched names are silently unused; and the requirement that truncation snapshots in `estimate_truncation()` cover a complete, gap-free range of dates, which is not currently checked.
 - Added worked examples to the Stan documentation for several observation-model, convolution, PMF, reproduction-number and infection helper functions, including `accumulate_reports()`.
 - Removed stray `# nolint` comments that were rendered as visible text in the `growth_to_R()`, `R_to_growth()`, `example_incubation_period`, `example_reporting_delay` and `example_truncated` documentation, moving the line-length exclusion outside the roxygen block instead.
+- Added alt text to the CRAN downloads badge in the README.
 
 ## Internal
 

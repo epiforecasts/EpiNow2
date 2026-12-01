@@ -219,6 +219,15 @@ test_that("correctly recovers lognormal parameters with date input", {
   expect_equal(attr(summarised, "n_obs"), nrow(linelist))
   expect_equal(attr(summarised, "n_untruncated"), 0)
   expect_output(print(summarised), "Delay distribution: lognormal")
+
+  raw <- get_samples(result, format = "list")
+  samples <- get_samples(result)
+  expect_equal(nrow(samples), 2 * nrow(raw$delay_params))
+  expect_equal(
+    samples[variable == "meanlog", value], raw$delay_params[, 1]
+  )
+  expect_equal(samples[variable == "sdlog", value], raw$delay_params[, 2])
+  expect_equal(mean(samples[variable == "sdlog", value]), est_sdlog)
 })
 
 test_that("correctly recovers gamma parameters with date input", {
