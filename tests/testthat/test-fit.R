@@ -379,6 +379,22 @@ test_that("fit_model_approximate retries after a failed attempt", {
   expect_equal(calls, 2)
 })
 
+test_that("fit_model_approximate gives each retry another seed", {
+  quiet_fit_logs()
+  seeds <- integer(0)
+  local_mocked_bindings(vb = function(object, seed, ...) {
+    seeds <<- c(seeds, seed)
+    if (length(seeds) < 3) stop("attempt failed")
+    list(seed = seed)
+  })
+  model <- structure(list(), class = "stanmodel")
+  fit <- fit_model_approximate(
+    approx_args(model, "vb", seed = 10L, trials = 3)
+  )
+  expect_equal(seeds, c(10L, 11L, 12L))
+  expect_equal(fit$seed, 12L)
+})
+
 test_that("fit_model_approximate reports why fitting failed", {
   quiet_fit_logs()
   errored_fit <- structure(

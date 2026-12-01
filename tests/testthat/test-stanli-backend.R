@@ -188,6 +188,7 @@ test_that("estimate_infections works with stanli and vb", {
   skip_on_cran()
   skip_if_not(requireNamespace("stanli", quietly = TRUE) &&
     stanli::stanli_available())
+  withr::local_seed(1)
   out <- suppressWarnings(estimate_infections(
     EpiNow2::example_confirmed[1:30],
     generation_time = gt_opts(example_generation_time),

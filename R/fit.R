@@ -219,6 +219,11 @@ fit_model_approximate <- function(args, future = FALSE, id = "stan") {
   current_trials <- 0
 
   while (current_trials <= trials && is.null(fit)) {
+    # A retry gets another seed: stanli restores R's random number generator
+    # after each fit, so it would otherwise repeat the failed attempt
+    if (current_trials > 0 && !is.null(args$seed)) {
+      args$seed <- args$seed + 1L
+    }
     fit <- safe_fit(args)
 
     error <- fit[[2]]
