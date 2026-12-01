@@ -47,14 +47,14 @@ fit_model_with_nuts <- function(args, future = FALSE, max_execution_time = Inf,
   }
 
   fit_chain <- function(chain, stan_args, max_time, catch = FALSE) {
-    stan_args$chain_id <- chain
     if (inherits(stan_args$object, "stanmodel")) {
       sample_func <- sampling
-      # rstan numbers the chains on from the first identifier, and the
-      # stanli models it runs accept only that one
+      # rstan numbers the other chains on from the first identifier, and
+      # stanli models accept no more than that
       stan_args$chain_id <- min(chain)
     } else if (inherits(stan_args$object, "CmdStanModel")) {
       sample_func <- stan_args$object$sample
+      stan_args$chain_id <- chain
       stan_args$object <- NULL
     }
     if (catch) {
