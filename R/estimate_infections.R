@@ -222,7 +222,7 @@ estimate_infections <- function(data,
     params = params
   )
 
-  stan_data$param_id_R0 <- stan_data$n_params_variable + 1L
+  stan_data$param_id_R0 <- length(stan_data$params_variable_lookup) + 1L
   init_priors <- if (isTRUE(rt$use_rt)) {
     list(list(
       param_id = stan_data$param_id_R0,
