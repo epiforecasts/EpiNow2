@@ -50,6 +50,7 @@ Other contributors:
   \item Andrew Johnson \email{andrew.johnson@arjohnsonau.com} [contributor]
   \item Kaitlyn Johnson \email{johnsonkaitlyne9@gmail.com} (\href{https://orcid.org/0000-0001-8011-0012}{ORCID}) [contributor]
   \item Adam Howes \email{adamthowes@gmail.com} (\href{https://orcid.org/0000-0003-2386-4031}{ORCID}) [contributor]
+  \item Danny Ward [contributor]
 }
 
 }
