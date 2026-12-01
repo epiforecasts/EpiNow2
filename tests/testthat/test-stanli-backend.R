@@ -4,38 +4,38 @@ models <- c(
 )
 stan_dir <- system.file("stan", package = "EpiNow2")
 
-test_that("stanli_model_code defines each function a model only declares", {
-  cpp_functions <- c("convolve_with_rev_pmf", "R_to_r", "renewal_infections")
-  for (model in models) {
-    code <- stanli_model_code(model, stan_dir)
-    expect_false(grepl("#include", code, fixed = TRUE))
-    for (name in cpp_functions) {
-      if (!grepl(paste0("\\b", name, "\\("), code)) next
-      # one definition with a body, and no declaration without one
-      signature <- paste0(
-        "(?m)^[A-Za-z_][][A-Za-z0-9_, ]*\\s+", name, "\\([^{};]*\\)\\s*"
-      )
-      expect_length(
-        gregexpr(paste0(signature, "\\{"), code, perl = TRUE)[[1]], 1
-      )
-      expect_false(grepl(paste0(signature, ";"), code, perl = TRUE))
-    }
+test_that("each function declared for C++ has a stanli definition", {
+  declared <- list.files(file.path(stan_dir, "functions", "cpp"))
+  expect_setequal(
+    declared, c("convolve_with_rev_pmf.stan", "R_to_r.stan",
+      "renewal_infections.stan")
+  )
+  for (file in declared) {
+    name <- sub("\\.stan$", "", file)
+    signature <- paste0(
+      "(?m)^[A-Za-z_][][A-Za-z0-9_, ]*\\s+", name, "\\([^{};]*\\)\\s*"
+    )
+    declaration <- paste(
+      readLines(file.path(stan_dir, "functions", "cpp", file)),
+      collapse = "\n"
+    )
+    definition <- paste(
+      readLines(file.path(stan_dir, "stanli", "functions", "cpp", file)),
+      collapse = "\n"
+    )
+    expect_true(grepl(paste0(signature, ";"), declaration, perl = TRUE))
+    expect_true(grepl(paste0(signature, "\\{"), definition, perl = TRUE))
   }
 })
 
-test_that("expand_stan_includes replaces nested includes by the files", {
-  dir <- withr::local_tempdir()
-  dir.create(file.path(dir, "functions"))
-  writeLines(c("#include functions/b.stan", "real a;"),
-    file.path(dir, "functions", "a.stan")
-  )
-  writeLines("real b;", file.path(dir, "functions", "b.stan"))
-  expect_identical(
-    expand_stan_includes(
-      c("functions {", "  #include functions/a.stan", "}"), dir
-    ),
-    c("functions {", "real b;", "real a;", "}")
-  )
+test_that("the stanli models build without warnings", {
+  skip_on_cran()
+  skip_if_not(requireNamespace("stanli", quietly = TRUE) &&
+    stanli::stanli_available())
+  for (model in models) {
+    expect_no_warning(object <- epinow2_stanli_model(model))
+    expect_s4_class(object, "stanli_stanmodel")
+  }
 })
 
 test_that("stan_sampling_opts uses rstan argument names for stanli", {

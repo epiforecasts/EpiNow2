@@ -149,7 +149,7 @@ Suggests:
     rmarkdown,
     scoringutils,
     spelling,
-    stanli,
+    stanli (>= 0.33.0.1),
     testthat,
     withr
 LinkingTo:

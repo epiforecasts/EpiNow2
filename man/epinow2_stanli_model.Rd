@@ -31,7 +31,9 @@ Prepares a model for \href{https://github.com/seantalts/stanli}{stanli}, as a
 the model is fitted and its output handled as for the rstan backend.
 
 stanli cannot use the package's C++ header (\code{\link[=epinow2_stan_header]{epinow2_stan_header()}}), so
-the functions it implements are given pure Stan definitions from
-\code{inst/stan/stanli} instead. These compute the same values and gradients,
-more slowly.
+the functions it implements are given pure Stan definitions instead. These
+are in \code{inst/stan/stanli}, under the same paths as the files in
+\code{inst/stan/functions/cpp} that declare the functions, and that directory
+comes first on the include path. They compute the same values and
+gradients, more slowly.
 }

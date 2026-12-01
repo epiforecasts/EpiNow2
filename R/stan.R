@@ -72,9 +72,11 @@ epinow2_stan_header <- function() {
 #' the model is fitted and its output handled as for the rstan backend.
 #'
 #' stanli cannot use the package's C++ header ([epinow2_stan_header()]), so
-#' the functions it implements are given pure Stan definitions from
-#' `inst/stan/stanli` instead. These compute the same values and gradients,
-#' more slowly.
+#' the functions it implements are given pure Stan definitions instead. These
+#' are in `inst/stan/stanli`, under the same paths as the files in
+#' `inst/stan/functions/cpp` that declare the functions, and that directory
+#' comes first on the include path. They compute the same values and
+#' gradients, more slowly.
 #'
 #' @inheritParams epinow2_cmdstan_model
 #' @return A `stanli_stanmodel`.
@@ -90,79 +92,11 @@ epinow2_stanli_model <- function(model = "estimate_infections",
     cli_inform("Using model {col_blue(model)}.")
     cli_inform("{.var dir} is {.file {dir}}.")
   }
-  stanli::as_stanmodel(stanli_model_code(model, dir), model_name = model)
-}
-
-#' Stan code of a model for the stanli backend
-#'
-#' @description
-#' Adds an `#include` of `stanli/<file>` at the end of the functions block for
-#' each `functions/<file>` the model includes and that has a counterpart in
-#' `stanli`. Those files define, in pure Stan, the functions that
-#' `functions/<file>` only declares, and the declarations are removed,
-#' which stanli would otherwise warn about each time it builds the model. The
-#' `#include` statements are replaced by the files they name, because
-#' [stanli::as_stanmodel()] resolves them from the working directory.
-#'
-#' @inheritParams epinow2_stanli_model
-#' @return A character string with the model code.
-#' @keywords internal
-stanli_model_code <- function(model, dir) {
-  code <- readLines(file.path(dir, paste0(model, ".stan")), warn = FALSE)
-  definitions <- character(0)
-  block_start <- grep("^\\s*functions\\s*\\{", code)[1]
-  if (!is.na(block_start)) {
-    block_end <- block_start + grep("^\\}", code[-seq_len(block_start)])[1]
-    block <- code[block_start:block_end]
-    included <- sub(
-      "^\\s*#include\\s+functions/(.+)\\s*$", "\\1",
-      grep("^\\s*#include\\s+functions/", block, value = TRUE)
-    )
-    definitions <- file.path("stanli", included)
-    definitions <- definitions[file.exists(file.path(dir, definitions))]
-    if (length(definitions) > 0) {
-      code <- append(
-        code, paste("#include", definitions), after = block_end - 1
-      )
-    }
-  }
-  code <- paste(expand_stan_includes(code, dir), collapse = "\n")
-  for (definition in definitions) {
-    definition_code <- readLines(file.path(dir, definition), warn = FALSE)
-    defined <- regmatches(
-      definition_code,
-      regexec("^[A-Za-z_][][A-Za-z0-9_, ]*\\s+(\\w+)\\s*\\(", definition_code)
-    )
-    for (name in unlist(lapply(defined, `[`, 2))) {
-      code <- gsub(
-        paste0(
-          "(?m)^(?!\\s*return\\b)[ \\t]*[A-Za-z_][][A-Za-z0-9_, ]*\\s+",
-          name, "\\s*\\([^{};]*\\)\\s*;"
-        ),
-        "", code,
-        perl = TRUE
-      )
-    }
-  }
-  code
-}
-
-#' Replace Stan `#include` statements by the files they name
-#'
-#' @param code A character vector of lines of Stan code.
-#' @param dir The directory the included files are found in.
-#' @return A character vector of lines of Stan code without `#include`
-#' statements.
-#' @keywords internal
-expand_stan_includes <- function(code, dir) {
-  pattern <- "^\\s*#include\\s+(\\S+)\\s*$"
-  unlist(lapply(code, function(line) {
-    if (!grepl(pattern, line)) {
-      return(line)
-    }
-    included <- file.path(dir, sub(pattern, "\\1", line))
-    expand_stan_includes(readLines(included, warn = FALSE), dir)
-  }))
+  stanli::as_stanmodel(
+    file.path(dir, paste0(model, ".stan")),
+    model_name = model,
+    include_paths = c(file.path(dir, "stanli"), dir)
+  )
 }
 
 #' Check that stanli and its runtime are installed
@@ -172,10 +106,14 @@ expand_stan_includes <- function(code, dir) {
 #' installed.
 #' @keywords internal
 check_stanli_installed <- function() {
-  if (!requireNamespace("stanli", quietly = TRUE)) {
+  if (!requireNamespace(
+    "stanli",
+    quietly = TRUE, versionCheck = list(op = ">=", version = "0.33.0.1")
+  )) {
     cli_abort(
       c(
-        "x" = "The {col_blue('stanli')} R package is not installed.",
+        "x" = "The {col_blue('stanli')} R package (0.33.0.1 or later) is not
+        installed.",
         "i" = "Install it from {.url https://seantalts.r-universe.dev}."
       )
     )
