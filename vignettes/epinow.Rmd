@@ -28,8 +28,20 @@ This should be replaced with parameters relevant to the system that is being stu
 
 ``` r
 library("EpiNow2")
+#> Loading required package: distspec
+#> 
+#> Attaching package: 'distspec'
+#> The following objects are masked from 'package:stats':
+#> 
+#>     Gamma, sd
 #> 
 #> Attaching package: 'EpiNow2'
+#> The following objects are masked from 'package:distspec':
+#> 
+#>     bound_dist, collapse, convert_to_logmean, convert_to_logsd,
+#>     Dirichlet, discretise, discretize, Exp, fix_parameters, Fixed,
+#>     Gamma, get_distribution, get_parameters, get_pmf, is_constrained,
+#>     LogNormal, new_dist_spec, NonParametric, Normal, Weibull
 #> The following object is masked from 'package:stats':
 #> 
 #>     Gamma
@@ -50,6 +62,9 @@ res <- epinow(reported_cases,
   rt = rt_opts(prior = rt_prior),
   logs = NULL
 )
+#> Returning NA: this distribution has uncertain parameters.
+#> ℹ Resolve the uncertainty first with `fix_parameters()`.
+#> This message is displayed once every 8 hours.
 plot(res)
 ```
 
@@ -88,16 +103,16 @@ region_rt <- regional_epinow(
 region_rt$summary$summarised_results$table
 #>      Region New infections per day Expected change in reports
 #>      <char>                 <char>                     <fctr>
-#> 1: realland    2265 (1417 -- 3779)          Likely decreasing
-#> 2: testland    2223 (1370 -- 3711)          Likely decreasing
+#> 1: realland    2257 (1350 -- 3698)          Likely decreasing
+#> 2: testland    2278 (1352 -- 3793)          Likely decreasing
 #>    Effective reproduction no.           Rate of growth
 #>                        <char>                   <char>
-#> 1:          0.9 (0.73 -- 1.1)   -0.028 (-0.09 -- 0.04)
-#> 2:         0.89 (0.71 -- 1.1) -0.031 (-0.092 -- 0.039)
+#> 1:          0.9 (0.71 -- 1.1) -0.027 (-0.098 -- 0.041)
+#> 2:           0.9 (0.7 -- 1.1)   -0.028 (-0.1 -- 0.046)
 #>    Doubling/halving time (days)
 #>                          <char>
-#> 1:             -25 (17 -- -7.7)
-#> 2:             -23 (18 -- -7.5)
+#> 1:             -26 (17 -- -7.1)
+#> 2:             -25 (15 -- -6.9)
 ## plot
 region_rt$summary$plots$R
 ```
@@ -122,16 +137,16 @@ region_separate_rt <- regional_epinow(
 region_separate_rt$summary$summarised_results$table
 #>      Region New infections per day Expected change in reports
 #>      <char>                 <char>                     <fctr>
-#> 1: realland    1993 (1057 -- 3827)          Likely decreasing
-#> 2: testland      1984 (27 -- 3481)          Likely decreasing
+#> 1: realland    1974 (1032 -- 3815)          Likely decreasing
+#> 2: testland    2214 (1343 -- 3720)          Likely decreasing
 #>    Effective reproduction no.          Rate of growth
 #>                        <char>                  <char>
-#> 1:         0.85 (0.61 -- 1.2) -0.042 (-0.11 -- 0.037)
-#> 2:         0.95 (0.73 -- 1.9) -0.01 (-0.087 -- 0.042)
+#> 1:         0.84 (0.61 -- 1.1) -0.044 (-0.11 -- 0.034)
+#> 2:          0.89 (0.7 -- 1.1) -0.031 (-0.099 -- 0.04)
 #>    Doubling/halving time (days)
 #>                          <char>
-#> 1:             -17 (19 -- -6.2)
-#> 2:             -67 (16 -- -7.9)
+#> 1:             -16 (20 -- -6.1)
+#> 2:               -23 (17 -- -7)
 ## plot
 region_separate_rt$summary$plots$R
 ```
