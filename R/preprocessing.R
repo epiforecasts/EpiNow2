@@ -1,3 +1,31 @@
+##' Detect a fixed gap between dates
+##'
+##' Returns the gap, in days, when all gaps between consecutive dates (within
+##' each group in `by`) are the same and greater than one, informing the user
+##' that it will be used for initial accumulation. Otherwise returns `NULL`.
+##'
+##' @inheritParams fill_missing
+##' @return A single gap in days, or `NULL`.
+##' @keywords internal
+detect_accumulation_frequency <- function(data, by) {
+  patterns <- data[, list(pattern = unique(diff(date))), by = by]
+  unique_patterns <- unique(patterns$pattern)
+  if (length(unique_patterns) != 1 || !(unique_patterns > 1)) {
+    return(NULL)
+  }
+  cli_inform(
+    c(
+      "!" =
+        "Detected fixed accumulation frequency of {unique_patterns}.
+        This will be used for initial accumulation. Use
+        {.var initial_accumulate} to change this behaviour. To silence
+        this warning, set {.var initial_accumulate} to
+        {unique_patterns}."
+    )
+  )
+  unique_patterns
+}
+
 ##' Fill missing data in a data set to prepare it for use within the package
 ##'
 ##' @description
@@ -92,20 +120,9 @@ fill_missing <- function(data,
   if (missing(initial_accumulate)) {
     ## detect frequency of accumulation if possible
     if (missing_dates == "accumulate") {
-      missing_date_patterns <- data[, list(pattern = unique(diff(date))), by = by]
-      unique_patterns <- unique(missing_date_patterns$pattern)
-      if (length(unique_patterns) == 1 && unique_patterns > 1) {
-        cli_inform(
-          c(
-            "!" =
-              "Detected fixed accumulation frequency of {unique_patterns}.
-              This will be used for initial accumulation. Use
-              {.var initial_accumulate} to change this behaviour. To silence
-              this warning, set {.var initial_accumulate} to
-              {unique_patterns}."
-          )
-        )
-        initial_accumulate <- unique_patterns
+      detected <- detect_accumulation_frequency(data, by)
+      if (!is.null(detected)) {
+        initial_accumulate <- detected
       }
     }
   } else {
