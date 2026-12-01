@@ -44,26 +44,6 @@ int gp_noise_points(int n_free, int diff) {
 }
 
 /**
- * Gaussian process deviation from its values
- *
- * @param n_free Window over which the Gaussian process varies
- * @param noise Gaussian process values (see `gp_noise_points()` for their
- *   number)
- * @param diff 1 if the values are the increments, 0 if they are the
- *   deviation itself
- * @return A link-scale deviation of length `n_free`; a differenced one starts
- *   at zero
- *
- * @ingroup estimates_smoothing
- */
-vector gp_dev(int n_free, vector noise, int diff) {
-  if (diff == 0) {
-    return noise;
-  }
-  return append_row(0, cumulative_sum(noise));
-}
-
-/**
  * Centring shift of a deviation
  *
  * `sum() / n` is used rather than `mean()` as `sum()` is a single autodiff
@@ -136,13 +116,15 @@ vector rw_levels(vector steps, array[] int rw_n_steps) {
 /**
  * Deviations of all Gaussian process components, stacked
  *
- * The bases are built once in transformed data (`build_gp_bases()`), padded
- * to the largest component.
+ * Each deviation is its basis times the product of the kernel's spectral
+ * density and the basis coefficients. With the bases on the diagonal of one
+ * matrix (see `build_gp_basis()`), the deviations of all components are a
+ * single product.
  *
  * @param eta Basis coefficients of all components, stacked
  * @param alpha Magnitude of each Gaussian process
  * @param rho Lengthscale of each Gaussian process
- * @param phi Zero-padded basis of each Gaussian process
+ * @param basis Basis of all Gaussian processes (see `build_gp_basis()`)
  * @param gp_n_free Free window of each Gaussian process
  * @param gp_diff 1 if a Gaussian process acts on first differences
  * @param gp_n_coef Number of basis coefficients of each Gaussian process
@@ -151,34 +133,28 @@ vector rw_levels(vector steps, array[] int rw_n_steps) {
  * @param gp_kernel Kernel of each Gaussian process (0: SE, 1: periodic, 2:
  *   Matern)
  * @param gp_nu Matern smoothness of each Gaussian process
- * @return The deviation of each Gaussian process (of length `gp_n_free`),
+ * @return The deviation of each Gaussian process over its free window,
  *   stacked
  *
  * @ingroup estimates_smoothing
  */
-vector gp_devs(vector eta, vector alpha, vector rho, array[] matrix phi,
+vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
                array[] int gp_n_free, array[] int gp_diff,
                array[] int gp_n_coef, array[] int gp_M,
                array[] real gp_boundary_scale, array[] int gp_kernel,
                array[] real gp_nu) {
-  vector[sum(gp_n_free)] devs = rep_vector(0, sum(gp_n_free));
-  int dev_pos = 0;
-  int eta_pos = 0;
-  for (p in 1:num_elements(gp_n_free)) {
-    int nf = gp_n_free[p];
-    int ng = gp_noise_points(nf, gp_diff[p]);
-    if (ng > 0) {
-      vector[ng] noise = update_gp(
-        phi[p, 1:ng, 1:gp_n_coef[p]], gp_M[p], gp_boundary_scale[p], alpha[p],
-        rescale_gp_lengthscale(rho[p], ng),
-        segment(eta, eta_pos + 1, gp_n_coef[p]), gp_kernel[p], gp_nu[p]
-      );
-      devs[(dev_pos + 1):(dev_pos + nf)] = gp_dev(nf, noise, gp_diff[p]);
-    }
-    dev_pos += nf;
-    eta_pos += gp_n_coef[p];
+  vector[sum(gp_n_coef)] spd;
+  int pos = 0;
+  for (p in 1:num_elements(gp_n_coef)) {
+    real ls = rescale_gp_lengthscale(
+      rho[p], gp_noise_points(gp_n_free[p], gp_diff[p])
+    );
+    spd[(pos + 1):(pos + gp_n_coef[p])] = gp_spectral_density(
+      gp_M[p], gp_boundary_scale[p], alpha[p], ls, gp_kernel[p], gp_nu[p]
+    );
+    pos += gp_n_coef[p];
   }
-  return devs;
+  return basis * (spd .* eta);
 }
 
 /**
@@ -345,12 +321,48 @@ array[] int ragged_offsets(array[] int sizes) {
 }
 
 /**
- * Basis of each Gaussian process, zero-padded to the largest
+ * Basis of a Gaussian process's deviation
  *
- * The basis depends only on data, so it is built once.
+ * A Gaussian process on the level gives its deviation at each time point of
+ * its free window. One on first differences gives the increments between
+ * them, and its deviation is their cumulative sum from zero. That sum is
+ * linear in the basis coefficients, so it is taken over the rows of the basis
+ * here, once, rather than over the deviation at every evaluation.
  *
- * @param max_points Largest number of evaluation points
- * @param max_coef Largest number of basis coefficients
+ * @param n_free Window over which the Gaussian process varies
+ * @param diff 1 if the Gaussian process acts on first differences, 0 if not
+ * @param M Number of basis functions
+ * @param L Boundary scale
+ * @param is_periodic 1 for the periodic kernel
+ * @param w0 Fundamental frequency of the periodic kernel
+ * @return A basis with a row per time point of the free window
+ *
+ * @ingroup estimates_smoothing
+ */
+matrix gp_dev_basis(int n_free, int diff, int M, real L, int is_periodic,
+                    real w0) {
+  int n_points = gp_noise_points(n_free, diff);
+  matrix[n_points, is_periodic ? 2 * M : M] phi = setup_gp(
+    M, L, n_points, is_periodic, w0
+  );
+  if (diff == 0) {
+    return phi;
+  }
+  matrix[n_free, cols(phi)] basis = rep_matrix(0, n_free, cols(phi));
+  for (i in 2:n_free) {
+    basis[i] = basis[i - 1] + phi[i - 1];
+  }
+  return basis;
+}
+
+/**
+ * Basis of all Gaussian processes
+ *
+ * The basis of each Gaussian process's deviation (see `gp_dev_basis()`) is
+ * placed on the diagonal of one matrix, so that their deviations are a
+ * single product (see `gp_devs()`). The basis depends only on data, so it is
+ * built once.
+ *
  * @param gp_n_free Free window of each Gaussian process
  * @param gp_diff 1 if a Gaussian process acts on first differences
  * @param gp_n_coef Number of basis coefficients of each Gaussian process
@@ -358,28 +370,30 @@ array[] int ragged_offsets(array[] int sizes) {
  * @param gp_boundary_scale Boundary scale of each Gaussian process
  * @param gp_kernel Kernel of each Gaussian process (1 = periodic)
  * @param gp_w0 Fundamental frequency of each periodic Gaussian process
- * @return The basis of each Gaussian process
+ * @return A matrix with a row per free time point and a column per basis
+ *   coefficient of each Gaussian process
  *
  * @ingroup estimates_smoothing
  */
-array[] matrix build_gp_bases(int max_points, int max_coef,
-                              array[] int gp_n_free, array[] int gp_diff,
-                              array[] int gp_n_coef, array[] int gp_M,
-                              array[] real gp_boundary_scale,
-                              array[] int gp_kernel, array[] real gp_w0) {
-  int n = num_elements(gp_n_free);
-  array[n] matrix[max_points, max_coef] phi = rep_array(
-    rep_matrix(0, max_points, max_coef), n
-  );
-  for (p in 1:n) {
-    int ng = gp_noise_points(gp_n_free[p], gp_diff[p]);
-    if (ng > 0) {
-      phi[p, 1:ng, 1:gp_n_coef[p]] = setup_gp(
-        gp_M[p], gp_boundary_scale[p], ng, gp_kernel[p] == 1, gp_w0[p]
+matrix build_gp_basis(array[] int gp_n_free, array[] int gp_diff,
+                      array[] int gp_n_coef, array[] int gp_M,
+                      array[] real gp_boundary_scale, array[] int gp_kernel,
+                      array[] real gp_w0) {
+  int n_row = sum(gp_n_free);
+  int n_col = sum(gp_n_coef);
+  matrix[n_row, n_col] basis = rep_matrix(0, n_row, n_col);
+  int row = 0;
+  int col = 0;
+  for (p in 1:num_elements(gp_n_free)) {
+    basis[(row + 1):(row + gp_n_free[p]), (col + 1):(col + gp_n_coef[p])] =
+      gp_dev_basis(
+        gp_n_free[p], gp_diff[p], gp_M[p], gp_boundary_scale[p],
+        gp_kernel[p] == 1, gp_w0[p]
       );
-    }
+    row += gp_n_free[p];
+    col += gp_n_coef[p];
   }
-  return phi;
+  return basis;
 }
 
 /**

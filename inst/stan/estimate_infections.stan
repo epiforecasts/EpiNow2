@@ -55,13 +55,9 @@ transformed data {
   // data only
   array[n_states] int state_offset = ragged_offsets(state_total);
   array[n_gp_components] int gp_n_coef = gp_coefficients(gp_kernel, gp_M);
-  int max_gp_points = max(append_array({1}, gp_n_free));
-  int max_gp_coef = max(append_array({1}, gp_n_coef));
-  array[n_gp_components] matrix[max_gp_points, max_gp_coef] gp_phi =
-    build_gp_bases(
-      max_gp_points, max_gp_coef, gp_n_free, gp_diff, gp_n_coef, gp_M,
-      gp_boundary_scale, gp_kernel, gp_w0
-    );
+  matrix[sum(gp_n_free), sum(gp_n_coef)] gp_basis = build_gp_basis(
+    gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_w0
+  );
   vector[n_params_variable] params_declared_upper = state_level_upper(
     params_upper, state_prior_on, state_param_id, params_variable_lookup
   );
@@ -124,7 +120,7 @@ transformed parameters {
       append_row(
         rw_levels(state_rw_steps, rw_knots_n),
         gp_devs(
-          state_gp_eta, state_gp_alpha, state_gp_rho, gp_phi, gp_n_free,
+          state_gp_eta, state_gp_alpha, state_gp_rho, gp_basis, gp_n_free,
           gp_diff, gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
         )
       ),

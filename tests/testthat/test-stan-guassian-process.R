@@ -139,21 +139,24 @@ test_that("setup_gp with periodic basis functions returns correct dimensions and
   expect_equal(result, expected_result, tolerance = 1e-8)
 })
 
-test_that("update_gp returns correct dimensions and values", {
+test_that("gp_spectral_density returns the density of the chosen kernel", {
   M <- 3
   L <- 1.0
   alpha <- 1.0
   rho <- 2.0
-  eta <- rep(1, M)
-  PHI <- matrix(runif(15), nrow = 5) # 5 observations, 3 basis functions
-  type <- 0
-  nu <- 1.5 # Not used in SE case
-  result <- update_gp(PHI, M, L, alpha, rho, eta, type, nu)
-  expect_equal(length(result), nrow(PHI)) # Should match number of observations
-  # Check specific values for known inputs
-  diagSPD <- diagSPD_EQ(alpha, rho, L, M)
-  expected_result <- PHI %*% (diagSPD * eta)
-  expect_equal(matrix(result, ncol = 1), expected_result, tolerance = 1e-8)
+  expect_equal(
+    gp_spectral_density(M, L, alpha, rho, 0, 1.5),
+    diagSPD_EQ(alpha, rho, L, M)
+  )
+  expect_equal(
+    gp_spectral_density(M, L, alpha, rho, 1, 1.5),
+    diagSPD_Periodic(alpha, rho, M)
+  )
+  expect_equal(
+    gp_spectral_density(M, L, alpha, rho, 2, 1.5),
+    diagSPD_Matern32(alpha, rho, L, M)
+  )
+  expect_error(gp_spectral_density(M, L, alpha, rho, 2, 1))
 })
 
 test_that("default GP settings approximate the exact Matern 3/2 kernel", {

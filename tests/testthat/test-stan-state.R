@@ -7,30 +7,9 @@ test_that("rw_levels stacks each walk's levels from zero", {
   expect_equal(rw_levels(numeric(0), 0L), 0)
 })
 
-test_that("a differenced gp_dev starts at zero and sums the increments", {
-  noise <- c(0.1, -0.3, 0.2, 0.05, 0.4)
-  dev <- gp_dev(n_free = 6, noise = noise, diff = 1)
-  expect_length(dev, 6)
-  expect_equal(dev[1], 0)
-  expect_equal(diff(dev), noise)
-})
-
-test_that("a stationary gp_dev returns the noise unchanged", {
-  noise <- c(0.1, -0.3, 0.2)
-  expect_equal(gp_dev(n_free = 3, noise = noise, diff = 0), noise)
-})
-
 test_that("gp_noise_points has one fewer point for a differenced GP", {
   expect_equal(gp_noise_points(10, 0), 10)
   expect_equal(gp_noise_points(10, 1), 9)
-})
-
-test_that("gp_dev centring does not depend on the forecast horizon", {
-  noise <- c(0.1, -0.3, 0.2, 0.05, 0.4, -0.1, 0.2)
-  short <- gp_dev(n_free = 6, noise = noise[1:5], diff = 1)
-  long <- gp_dev(n_free = 8, noise = noise, diff = 1)
-  expect_equal(long[1:6], short)
-  expect_equal(centring_shift(long, 4), centring_shift(short, 4))
 })
 
 test_that("centring_shift is the mean over the centring window", {
@@ -66,9 +45,34 @@ test_that("assemble_state spreads each run over its time points", {
   expect_equal(traj, 1.5 * exp(dev[c(1, 1, 2, 2, 3, 3, 3)] - 0.1))
 })
 
-test_that("gp_devs stacks each GP on its own padded basis", {
-  # a differenced and a stationary GP with different windows and basis
-  # sizes, whose bases are padded to the larger one
+test_that("gp_dev_basis is the basis itself for a GP on the level", {
+  expect_equal(
+    gp_dev_basis(8L, 0L, 3L, 1.5, 0L, 1), setup_gp(3L, 1.5, 8L, 0L, 1)
+  )
+})
+
+test_that("gp_dev_basis cumulates a differenced GP's increments from zero", {
+  w <- c(0.5, -1, 0.3)
+  increments <- setup_gp(3L, 1.5, 7L, 0L, 1) %*% w
+  dev <- gp_dev_basis(8L, 1L, 3L, 1.5, 0L, 1) %*% w
+  expect_equal(as.vector(dev), c(0, cumsum(increments)))
+})
+
+test_that("build_gp_basis places each GP's basis on the diagonal", {
+  basis <- build_gp_basis(
+    gp_n_free = c(8L, 10L), gp_diff = c(1L, 0L), gp_n_coef = c(4L, 2L),
+    gp_M = c(4L, 2L), gp_boundary_scale = c(1.5, 2), gp_kernel = c(2L, 0L),
+    gp_w0 = c(1, 1)
+  )
+  expect_identical(dim(basis), c(18L, 6L))
+  expect_equal(basis[1:8, 1:4], gp_dev_basis(8L, 1L, 4L, 1.5, 0L, 1))
+  expect_equal(basis[9:18, 5:6], gp_dev_basis(10L, 0L, 2L, 2, 0L, 1))
+  expect_true(all(basis[1:8, 5:6] == 0))
+  expect_true(all(basis[9:18, 1:4] == 0))
+})
+
+test_that("gp_devs gives each GP's deviation from its own basis", {
+  # a differenced and a stationary GP with different windows and basis sizes
   nf <- c(10L, 8L)
   diff <- c(1L, 0L)
   m <- c(4L, 2L)
@@ -77,21 +81,20 @@ test_that("gp_devs stacks each GP on its own padded basis", {
   rho <- c(2, 5)
   eta <- c(0.5, -1, 0.3, 0.8, -0.4, 1.2)
   ng <- nf - diff
-  phi <- build_gp_bases(
-    max_points = 10L, max_coef = 4L, gp_n_free = nf, gp_diff = diff,
-    gp_n_coef = m, gp_M = m, gp_boundary_scale = L, gp_kernel = c(2L, 2L),
-    gp_w0 = c(1, 1)
+  basis <- build_gp_basis(
+    gp_n_free = nf, gp_diff = diff, gp_n_coef = m, gp_M = m,
+    gp_boundary_scale = L, gp_kernel = c(2L, 2L), gp_w0 = c(1, 1)
   )
   expected <- unlist(lapply(1:2, function(p) {
-    noise <- update_gp(
-      setup_gp(m[p], L[p], ng[p], 0, 1), m[p], L[p], alpha[p],
-      rescale_gp_lengthscale(rho[p], ng[p]),
-      eta[c(0, cumsum(m))[p] + seq_len(m[p])], 2, 1.5
+    spd <- diagSPD_Matern32(
+      alpha[p], rescale_gp_lengthscale(rho[p], ng[p]), L[p], m[p]
     )
-    gp_dev(nf[p], noise, diff[p])
+    noise <- setup_gp(m[p], L[p], ng[p], 0, 1) %*%
+      (spd * eta[c(0, cumsum(m))[p] + seq_len(m[p])])
+    if (diff[p] == 1) c(0, cumsum(noise)) else as.vector(noise)
   }))
   devs <- gp_devs(
-    eta, alpha, rho, phi, gp_n_free = nf, gp_diff = diff, gp_n_coef = m,
+    eta, alpha, rho, basis, gp_n_free = nf, gp_diff = diff, gp_n_coef = m,
     gp_M = m, gp_boundary_scale = L, gp_kernel = c(2L, 2L),
     gp_nu = c(1.5, 1.5)
   )
@@ -102,22 +105,20 @@ test_that("gp_devs halves M for the periodic kernel's doubled coefficients", {
   nf <- 10L
   m_base <- 3L
   eta <- rnorm(2 * m_base)
-  phi <- build_gp_bases(
-    max_points = nf, max_coef = 2L * m_base, gp_n_free = nf, gp_diff = 0L,
-    gp_n_coef = 2L * m_base, gp_M = m_base, gp_boundary_scale = 1.5,
-    gp_kernel = 1L, gp_w0 = 1
+  basis <- build_gp_basis(
+    gp_n_free = nf, gp_diff = 0L, gp_n_coef = 2L * m_base, gp_M = m_base,
+    gp_boundary_scale = 1.5, gp_kernel = 1L, gp_w0 = 1
   )
   x <- seq_len(nf)
   x <- 2 * (x - mean(x)) / (max(x) - 1)
-  expected <- update_gp(
-    PHI_periodic(nf, m_base, 1, x), m_base, 1.5, 0.5,
-    rescale_gp_lengthscale(2, nf), eta, 1, 0
-  )
+  spd <- diagSPD_Periodic(0.5, rescale_gp_lengthscale(2, nf), m_base)
+  expected <- PHI_periodic(nf, m_base, 1, x) %*% (spd * eta)
   devs <- gp_devs(
-    eta, 0.5, 2, phi, gp_n_free = nf, gp_diff = 0L, gp_n_coef = 2L * m_base,
-    gp_M = m_base, gp_boundary_scale = 1.5, gp_kernel = 1L, gp_nu = 0
+    eta, 0.5, 2, basis, gp_n_free = nf, gp_diff = 0L,
+    gp_n_coef = 2L * m_base, gp_M = m_base, gp_boundary_scale = 1.5,
+    gp_kernel = 1L, gp_nu = 0
   )
-  expect_equal(devs, expected)
+  expect_equal(devs, as.vector(expected))
 })
 
 test_that("get_all_states sums components and centres differenced ones", {
@@ -172,19 +173,6 @@ test_that("gp_coefficients doubles the periodic kernel's coefficients", {
 test_that("ragged_offsets gives the elements before each segment", {
   expect_identical(ragged_offsets(c(2L, 0L, 3L)), c(0L, 2L, 2L))
   expect_identical(ragged_offsets(integer(0)), integer(0))
-})
-
-test_that("build_gp_bases zero-pads each basis to the largest component", {
-  phi <- build_gp_bases(
-    max_points = 10L, max_coef = 4L, gp_n_free = c(8L, 10L),
-    gp_diff = c(1L, 0L), gp_n_coef = c(4L, 2L), gp_M = c(4L, 2L),
-    gp_boundary_scale = c(1.5, 2), gp_kernel = c(2L, 0L), gp_w0 = c(1, 1)
-  )
-  expect_length(phi, 2)
-  expect_equal(phi[[1]][1:7, ], setup_gp(4L, 1.5, 7L, 0L, 1))
-  expect_true(all(phi[[1]][8:10, ] == 0))
-  expect_equal(phi[[2]][, 1:2], setup_gp(2L, 2, 10L, 0L, 1))
-  expect_true(all(phi[[2]][, 3:4] == 0))
 })
 
 test_that("state_level_upper unbounds levels with an initial-value prior", {
