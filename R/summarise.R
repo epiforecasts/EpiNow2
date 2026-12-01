@@ -1026,23 +1026,8 @@ summary.estimate_truncation <- function(object, CrIs = c(0.2, 0.5, 0.9), ...) {
 summary.estimate_dist <- function(object,
                                   CrIs = c(0.2, 0.5, 0.9),
                                   ...) {
-  raw_samples <- extract_stan_samples(
-    object$fit,
-    pars = "delay_params"
-  )
-  param_mat <- raw_samples$delay_params
-
+  param_samples <- get_samples(object)
   dist_name <- object$args$dist
-  param_names <- .get_param_names(dist_name)
-
-  # Build long-format samples table
-  samples_list <- lapply(seq_along(param_names), function(i) {
-    data.table(
-      variable = param_names[i],
-      value = param_mat[, i]
-    )
-  })
-  param_samples <- rbindlist(samples_list)
 
   out <- calc_summary_measures(
     param_samples,
