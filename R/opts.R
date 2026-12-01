@@ -730,7 +730,10 @@ obs_opts <- function(family = c("negbin", "poisson"),
 #' kill off processing of each chain if not finished within the specified
 #' timeout. When more than 2 chains finish successfully estimates will still be
 #' returned. If less than 2 chains return within the allowed time then
-#' estimation will fail with an informative error.
+#' estimation will fail with an informative error. With the "stanli" backend
+#' a fit that reaches the limit ends a non-interactive R session instead of
+#' returning an error, so the limit can neither drop slow chains nor let
+#' [regional_epinow()] carry on with the other regions.
 #'
 #' @inheritParams stan_opts
 #'
@@ -917,7 +920,8 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 #' stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 #' "stanli". "stanli" uses the `stanli` package, which needs no C++
 #' toolchain, and supports `method = "sampling"` only (see
-#' [epinow2_stanli_model()]).
+#' [epinow2_stanli_model()]). It cannot recover from a fit reaching
+#' `max_execution_time` (see [stan_sampling_opts()]).
 #'
 #' @param return_fit Logical, defaults to TRUE. Should the fit stan model be
 #' returned.

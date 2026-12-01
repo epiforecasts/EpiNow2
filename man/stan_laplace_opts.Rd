@@ -11,7 +11,8 @@ stan_laplace_opts(backend = "cmdstanr", trials = 10, ...)
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 "stanli". "stanli" uses the \code{stanli} package, which needs no C++
 toolchain, and supports \code{method = "sampling"} only (see
-\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). It cannot recover from a fit reaching
+\code{max_execution_time} (see \code{\link[=stan_sampling_opts]{stan_sampling_opts()}}).}
 
 \item{trials}{Numeric, defaults to 10. Number of attempts to use
 rstan::vb()] before failing.}
