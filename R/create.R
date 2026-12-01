@@ -234,14 +234,17 @@ create_rt_data <- function(rt = rt_opts(), breakpoints = NULL,
 
     breakpoints <- seq_along(breakpoints)
     breakpoints <- floor(breakpoints / rt$rw)
-    if (rt$future != "project") {
-      max_bps <- length(breakpoints) - horizon + future_rt$from
-      if (max_bps < length(breakpoints)) {
-        breakpoints[(max_bps + 1):length(breakpoints)] <- breakpoints[max_bps]
-      }
-    }
   } else {
     breakpoints <- cumsum(breakpoints)
+  }
+  # Rt is constant from the point `future` holds it, so later breakpoints
+  # have no effect
+  if (rt$future != "project" && length(breakpoints) > 0) {
+    ## a hold before the first observed day keeps the first level throughout
+    max_bps <- max(1, length(breakpoints) - horizon + future_rt$from)
+    if (max_bps < length(breakpoints)) {
+      breakpoints[(max_bps + 1):length(breakpoints)] <- breakpoints[max_bps]
+    }
   }
 
   if (sum(breakpoints) == 0) {
