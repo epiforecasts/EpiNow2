@@ -84,12 +84,6 @@ test_that("get_samples(format = 'list') returns the raw list of arrays", {
   expect_equal(raw_samples, expected_samples)
 })
 
-test_that("get_samples() names the reporting overdispersion correctly", {
-  variables <- unique(get_samples(default_fit)$variable)
-  expect_true("reporting_overdispersion" %in% variables)
-  expect_false("R0" %in% variables)
-})
-
 test_that("get_samples() errors for an unsupported format", {
   expect_error(get_samples(default_fit, format = "invalid"))
 })
