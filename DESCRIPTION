@@ -162,8 +162,6 @@ LinkingTo:
 Additional_repositories:
     https://production.r-multiverse.org/2026-09-15,
     https://seantalts.r-universe.dev
-Remotes:
-    seantalts/stanli/r
 Biarch: true
 Config/testthat/edition: 3
 Config/Needs/dev:

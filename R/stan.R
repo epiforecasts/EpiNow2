@@ -141,7 +141,6 @@ stanli_model_code <- function(model, dir) {
 #' installed.
 #' @keywords internal
 check_stanli_installed <- function() {
-  # nolint next: missing_package_linter.
   if (!requireNamespace("stanli", quietly = TRUE)) {
     cli_abort(
       c(
@@ -150,7 +149,7 @@ check_stanli_installed <- function() {
       )
     )
   }
-  if (!stanli::stanli_available()) { # nolint: namespace_linter.
+  if (!stanli::stanli_available()) {
     cli_abort(
       c(
         "x" = "The {col_blue('stanli')} runtime is not installed.",
