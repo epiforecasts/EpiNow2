@@ -209,8 +209,6 @@ estimate_infections <- function(data,
     params = params
   )
 
-  # an id after all registered parameters, so that no parameter in `params`
-  # is reported under the name R0
   stan_data$param_id_R0 <- length(stan_data$params_variable_lookup) + 1L
   init_priors <- if (isTRUE(rt$use_rt)) {
     list(list(
