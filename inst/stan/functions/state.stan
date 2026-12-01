@@ -125,7 +125,7 @@ vector rw_levels(vector steps, array[] int rw_n_steps) {
   int step_pos = 0;
   for (p in 1:n_rw) {
     levels[(level_pos + 1):(level_pos + rw_n_steps[p] + 1)] = append_row(
-      0, cumulative_sum(segment(steps, step_pos + 1, rw_n_steps[p]))
+      0, cumulative_sum(steps[(step_pos + 1):(step_pos + rw_n_steps[p])])
     );
     level_pos += rw_n_steps[p] + 1;
     step_pos += rw_n_steps[p];
