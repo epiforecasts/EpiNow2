@@ -1010,8 +1010,6 @@ create_stan_delays <- function(..., time_points = 1L) {
   delay_names <- names(delays)
 
   ## discretise
-  ## with `strict = FALSE` uncertain delays are returned unchanged, but
-  ## discretise() still reports that their sd is NA, which is of no use here
   delays <- withCallingHandlers(
     map(delays, discretise, strict = FALSE),
     message = function(cnd) {
