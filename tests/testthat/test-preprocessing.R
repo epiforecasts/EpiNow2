@@ -269,3 +269,42 @@ test_that("apply_zero_threshold uses the obs_column argument", {
   expect_equal(result$secondary, c(rep(10, 8), NA))
   expect_equal(result$confirm, rep(0, 9))
 })
+
+test_that("filter_leading_zeros removes leading zeros within each group", {
+  cases <- data.table::data.table(
+    date = rep(as.Date("2020-01-01") + 0:2, 2),
+    region = rep(c("A", "B"), each = 3),
+    confirm = c(0, 4, 5, 0, 0, 6)
+  )
+  result <- filter_leading_zeros(cases, by = "region")
+  expect_equal(result[region == "A", date], as.Date("2020-01-02") + 0:1)
+  expect_equal(result[region == "B", date], as.Date("2020-01-03"))
+})
+
+test_that("fill_missing does not create unobserved group combinations", {
+  cases <- data.table::data.table(
+    date = rep(as.Date("2020-01-01") + c(0, 2), 2),
+    country = rep(c("A", "B"), each = 2),
+    region = rep(c("a", "b"), each = 2),
+    confirm = 1:4
+  )
+  filled <- fill_missing(
+    cases, initial_accumulate = 1, by = c("country", "region")
+  )
+  expect_equal(
+    unique(filled[, .(country, region)]),
+    data.table::data.table(country = c("A", "B"), region = c("a", "b"))
+  )
+  expect_equal(nrow(filled), 6)
+})
+
+test_that("fill_missing does not extend a group beyond its own dates", {
+  cases <- data.table::data.table(
+    date = as.Date("2020-01-01") + c(0, 1, 5, 6),
+    region = c("A", "A", "B", "B"),
+    confirm = 1:4
+  )
+  filled <- fill_missing(cases, initial_accumulate = 1, by = "region")
+  expect_equal(filled[region == "A", date], as.Date("2020-01-01") + 0:1)
+  expect_equal(filled[region == "B", date], as.Date("2020-01-06") + 0:1)
+})
