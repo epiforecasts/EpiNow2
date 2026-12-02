@@ -216,9 +216,9 @@ vector centring_weights(array[] int state_total, array[] int state_n_centre,
  *
  * @ingroup estimates_smoothing
  */
-vector state_runs(real level, int link, vector comp_values,
-                  array[] int comp_run_value, int start, array[] int diff,
-                  vector weight) {
+vector state_at_runs(real level, int link, vector comp_values,
+                     array[] int comp_run_value, int start, array[] int diff,
+                     vector weight) {
   int n = num_elements(weight);
   // starting from the first component rather than from zero saves an
   // autodiff variable per run
@@ -243,7 +243,7 @@ vector state_runs(real level, int link, vector comp_values,
 /**
  * Trajectories of all states, stacked
  *
- * Each state is its value at each of its runs (see `state_runs()`), spread
+ * Each state is its value at each of its runs (see `state_at_runs()`), spread
  * over its time points. The value of a random walk at a run is its level
  * there; that of a Gaussian process is its deviation, as a state with one has
  * a run at every time point of its free window. Components are stored in
@@ -292,7 +292,7 @@ vector get_all_states(vector state_level, vector comp_values,
         comp_values, comp_run_value[value_pos + 1], t
       );
     } else {
-      vector[n_runs] x = state_runs(
+      vector[n_runs] x = state_at_runs(
         state_level[s], state_link[s], comp_values, comp_run_value, value_pos,
         comp_diff[(comp_pos + 1):(comp_pos + n_comp)],
         run_weight[(run_pos + 1):(run_pos + n_runs)]
