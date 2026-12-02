@@ -199,7 +199,7 @@ test_that("renewal_infections errors without seeding infections", {
 test_that("renewal_infections depletion is accurate for a very large population", {
   pop <- 1e12
   S <- pop - 1
-  # S (1 - exp(-1 / S)) from its series, which does not cancel
+  # Series expansion of S (1 - exp(-1 / S)), which avoids cancellation
   expected <- 1 - 1 / (2 * S) + 1 / (6 * S^2)
   args <- list(1, 1, c(1, 0), pop, 2, 1, 0)
   expect_equal(do.call(renewal_infections, args)[2], expected, tolerance = 1e-10)
