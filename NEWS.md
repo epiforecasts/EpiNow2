@@ -2,6 +2,7 @@
 
 ## New features
 
+- Added an experimental `stanli` backend, set with `stan_opts(backend = "stanli")`, which fits the models with the `stanli` package. It supports sampling and variational inference.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes

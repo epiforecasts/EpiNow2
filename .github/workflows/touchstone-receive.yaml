@@ -51,8 +51,8 @@ jobs:
       - uses: lorenzwalthert/touchstone/actions/receive@main
         with:
           cache-version: 2
-          extra-packages: any::cmdstanr, any::primarycensored
-          extra-repositories: https://production.r-multiverse.org/2026-09-15
+          extra-packages: any::cmdstanr, any::stanli, any::primarycensored
+          extra-repositories: https://production.r-multiverse.org/2026-09-15 https://seantalts.r-universe.dev
           touchstone_ref: '@main'
           benchmarking_repo: ${{ matrix.config.benchmarking_repo }}
           benchmarking_ref: ${{ matrix.config.benchmarking_ref }}

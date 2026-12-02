@@ -63,6 +63,69 @@ epinow2_stan_header <- function() {
   system.file("include", "epinow2.hpp", package = "EpiNow2", mustWork = TRUE)
 }
 
+#' Load an EpiNow2 model with the stanli backend
+#'
+#' @description `r lifecycle::badge("experimental")`
+#' Prepares a model for [stanli](https://github.com/seantalts/stanli) with
+#' [stanli::as_stanmodel()]. The result is an rstan `stanmodel` that
+#' [rstan::sampling()] and [rstan::vb()] run on stanli.
+#'
+#' stanli cannot use the package's C++ header ([epinow2_stan_header()]), so
+#' it gets Stan definitions of the functions the header implements, from
+#' `inst/stan/stanli`, which comes first on its include path. They compute
+#' the same values and gradients.
+#'
+#' @inheritParams epinow2_cmdstan_model
+#' @return A `stanli_stanmodel`.
+#' @export
+epinow2_stanli_model <- function(model = "estimate_infections",
+                                 dir = system.file(
+                                   "stan",
+                                   package = "EpiNow2"
+                                 ),
+                                 verbose = FALSE) {
+  check_stanli_installed()
+  if (verbose) {
+    cli_inform("Using model {col_blue(model)}.")
+    cli_inform("{.var dir} is {.file {dir}}.")
+  }
+  stanli::as_stanmodel(
+    file.path(dir, paste0(model, ".stan")),
+    model_name = model,
+    include_paths = c(file.path(dir, "stanli"), dir)
+  )
+}
+
+#' Check that stanli and its runtime are installed
+#'
+#' @importFrom cli cli_abort
+#' @return Invisibly `TRUE`; errors if stanli or its runtime is not
+#' installed.
+#' @keywords internal
+check_stanli_installed <- function() {
+  if (!requireNamespace(
+    "stanli",
+    quietly = TRUE, versionCheck = list(op = ">=", version = "0.33.0.1")
+  )) {
+    cli_abort(
+      c(
+        "x" = "The {col_blue('stanli')} R package (0.33.0.1 or later) is not
+        installed.",
+        "i" = "Install it from {.url https://seantalts.r-universe.dev}."
+      )
+    )
+  }
+  if (!stanli::stanli_available()) {
+    cli_abort(
+      c(
+        "x" = "The {col_blue('stanli')} runtime is not installed.",
+        "i" = "Install it with {.code stanli::stanli_install()}."
+      )
+    )
+  }
+  invisible(TRUE)
+}
+
 #' Load an EpiNow2 rstan model.
 #'
 #' The models are pre-compiled upon package install and is returned here.
@@ -84,11 +147,12 @@ epinow2_rstan_model <- function(model = "estimate_infections") {
 ##' "estimate_secondary", "simulate_secondary", "estimate_truncation",
 ##' "estimate_dist", or "dist_fit".
 ##' @inheritParams stan_opts
-##' @return A stan model object (either \code{rstan::stanmodel} or
-##'   \code{cmdstanr::CmdStanModel}, depending on the backend)
+##' @return A stan model object (\code{rstan::stanmodel},
+##'   \code{cmdstanr::CmdStanModel} or \code{stanli_stanmodel}, depending on
+##'   the backend)
 ##' @importFrom rlang arg_match
 ##' @keywords internal
-epinow2_stan_model <- function(backend = c("rstan", "cmdstanr"),
+epinow2_stan_model <- function(backend = c("rstan", "cmdstanr", "stanli"),
                                model = c(
                                  "estimate_infections",
                                  "simulate_infections",
@@ -102,6 +166,8 @@ epinow2_stan_model <- function(backend = c("rstan", "cmdstanr"),
   model <- arg_match(model)
   if (backend == "cmdstanr") {
     object <- epinow2_cmdstan_model(model = model)
+  } else if (backend == "stanli") {
+    object <- epinow2_stanli_model(model = model)
   } else {
     object <- epinow2_rstan_model(model = model)
   }

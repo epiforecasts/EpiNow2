@@ -152,6 +152,7 @@ Suggests:
     rmarkdown,
     scoringutils,
     spelling,
+    stanli (>= 0.33.0.1),
     testthat,
     withr
 LinkingTo:
@@ -162,7 +163,8 @@ LinkingTo:
     rstan (>= 2.26.0),
     StanHeaders (>= 2.26.0)
 Additional_repositories:
-    https://production.r-multiverse.org/2026-09-15
+    https://production.r-multiverse.org/2026-09-15,
+    https://seantalts.r-universe.dev
 Biarch: true
 Config/testthat/edition: 3
 Config/Needs/dev:

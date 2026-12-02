@@ -868,7 +868,7 @@ create_stan_args <- function(stan = stan_opts(),
                              fixed_param = FALSE,
                              verbose = FALSE) {
   if (fixed_param) {
-    if (stan$backend == "rstan") {
+    if (stan$backend %in% c("rstan", "stanli")) {
       stan$algorithm <- "Fixed_param"
     } else if (stan$backend == "cmdstanr") {
       stan$fixed_param <- TRUE

@@ -3,7 +3,7 @@
 // var/double combination is reached.
 functions {
 #include functions/rt.stan
-#include rt_reference.stan
+#include reference/rt.stan
 
   real r2r(real R, vector gt, data real abs_tol, int use_cpp) {
     if (use_cpp) {

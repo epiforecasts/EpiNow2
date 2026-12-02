@@ -36,7 +36,9 @@ simulate. May decrease run times due to reduced IO costs but this is still
 being evaluated. If set to NULL then all simulations are done at once.}
 
 \item{backend}{Character string indicating the backend to use for fitting
-stan models. Supported arguments are "rstan" (default) or "cmdstanr".}
+stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+"stanli". "stanli" uses the \code{stanli} package and supports
+\code{method = "sampling"} and \code{"vb"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
 \item{verbose}{Logical defaults to \code{\link[=interactive]{interactive()}}. If the \code{progressr}
 package is available, a progress bar will be shown.}

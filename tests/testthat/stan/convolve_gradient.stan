@@ -3,7 +3,7 @@
 // so every var/double combination is reached.
 functions {
 #include functions/convolve.stan
-#include convolve_reference.stan
+#include reference/convolve.stan
 
   vector conv(vector x, vector y, int len, int use_cpp) {
     if (use_cpp) {
