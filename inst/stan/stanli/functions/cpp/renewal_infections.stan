@@ -1,7 +1,5 @@
-// Definition of renewal_infections() for the stanli backend, which cannot use the C++
-// implementation the other backends get from the package header. stanli
-// finds this file before functions/cpp/renewal_infections.stan, which only declares
-// the function, because inst/stan/stanli comes first on its include path.
+// stanli cannot use the C++ header, so it finds this definition before
+// the declaration in functions/cpp/renewal_infections.stan.
 #include reference/renewal.stan
 
 vector renewal_infections(vector seed, vector R, vector gt_rev_pmf, real pop,
