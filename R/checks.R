@@ -169,7 +169,14 @@ check_stan_delay <- function(dist) {
   }
   assert_numeric(attr(dist, "cdf_max"), lower = 0, upper = 1)
   # Check that `dist` has a finite maximum
-  if (any(is.infinite(max(dist))) && attr(dist, "cdf_max") == 1) {
+  # max() on an uncertain distribution prints the sd() message from distspec.
+  # Use the constraint status for those distributions instead.
+  infinite_max <- if (has_uncertainty(dist)) {
+    !is_constrained(dist)
+  } else {
+    any(is.infinite(max(dist)))
+  }
+  if (infinite_max && attr(dist, "cdf_max") == 1) {
     cli_abort(
       c(
         "i" = "All distributions passed to the model need to have a
@@ -438,7 +445,7 @@ check_gp_fit <- function(fit, stan_data) {
         length(rho_idx) == 0 || is.na(rho_idx) || rho_idx == 0) {
     return(invisible(NULL))
   }
-  params <- extract_samples(fit, pars = "params")$params
+  params <- extract_stan_samples(fit, pars = "params")$params
   if (rho_idx > ncol(params)) {
     return(invisible(NULL))
   }
