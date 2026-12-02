@@ -291,7 +291,6 @@ filter_leading_zeros <- function(data, obs_column = "confirm", by = NULL) {
   )
   reported_cases <- setDT(data)
   reported_cases <- reported_cases[order(date)]
-  ## groups without any positive observation are dropped entirely
   reported_cases[,
     ..first := {
       positive <- which(get(obs_column) > 0)
