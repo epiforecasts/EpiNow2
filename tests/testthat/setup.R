@@ -9,8 +9,7 @@ if (identical(Sys.getenv("NOT_CRAN"), "true")) {
     "rt.stan", "infections.stan", "delays.stan", "generated_quantities.stan"
   )
   if (!(tolower(Sys.info()[["sysname"]]) %in% "windows")) {
-    # Also expose the pure Stan reference for the C++ functions, renamed as
-    # they share file names with the functions they implement
+    # Copied under other names, as functions/ has files with the same names
     references <- c("convolve.stan", "renewal.stan", "rt.stan")
     reference_copies <- sub("\\.stan$", "_reference.stan", references)
     stan_fn_dir <- file.path(tempdir(), "epinow2-stan-functions")
