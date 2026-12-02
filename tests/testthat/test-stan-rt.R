@@ -79,9 +79,9 @@ test_that("R_to_r respects tolerance parameter", {
   expect_lt(error_tight, error_loose)
 })
 
-# Cases for comparing the C++ R_to_r() with the pure Stan reference: R below,
-# near and above one, a large R, generation times of length one and two, and
-# short and long generation times.
+# Cases for comparing the C++ R_to_r() with the pure Stan reference: R near
+# zero, below, near and above one, a large R, generation times of length one
+# and two, and short and long generation times.
 rt_pmfs <- list(
   one = 1,
   one_day = c(1, 0),
@@ -91,21 +91,11 @@ rt_pmfs <- list(
   long = rev(discretised_pmf(c(4, 0.4), 30, 2, 0))
 )
 rt_cases <- expand.grid(
-  R = c(0.5, 0.9, 1, 1.01, 1.5, 2, 3, 5),
+  R = c(0.01, 0.1, 0.5, 0.9, 1, 1.01, 1.5, 2, 3, 5),
   gt = names(rt_pmfs),
   abs_tol = c(1e-3, 1e-8),
   stringsAsFactors = FALSE
 )
-
-# Gradient of the root r of R sum_k p_k exp(-r k) = 1 from the implicit
-# function theorem, with p the reverse of gt_rev_pmf.
-R_to_r_ift <- function(r, R, gt_rev_pmf) {
-  k <- rev(seq_along(gt_rev_pmf) - 1)
-  e <- exp(-r * k)
-  s0 <- sum(gt_rev_pmf * e)
-  s1 <- sum(k * gt_rev_pmf * e)
-  list(R = s0 / (R * s1), gt = e / s1)
-}
 
 test_that("R_to_r matches the pure Stan implementation", {
   for (i in seq_len(nrow(rt_cases))) {
@@ -209,32 +199,22 @@ test_that("R_to_r gradients match the pure Stan implementation", {
       gt_par <- if (p[["gt"]]) gt_par else gt
       lp <- rstan::log_prob(fits$cpp, upars)
       expect_equal(lp, rstan::log_prob(fits$stan, upars), tolerance = 1e-10)
-      # The C++ gradient is the implicit function theorem gradient at the
-      # returned root
-      ift <- R_to_r_ift(lp / data$w, R, gt_par)
-      expected <- data$w * c(
-        if (p[["R"]]) ift$R * R, if (p[["gt"]]) ift$gt * gt_par
-      )
+      # The C++ gradient differentiates the Newton steps the solver takes,
+      # as autodiff does through the Stan version, so it is the gradient of
+      # the value returned at any tolerance
       grad <- rstan::grad_log_prob(fits$cpp, upars)
-      expect_equal(as.vector(grad), expected, tolerance = 1e-10)
-      # At the tolerance the model uses, the returned r is close enough to
-      # the root that the gradient matches finite differences of it
-      if (case$abs_tol == 1e-8) {
-        h <- 1e-5
-        fd <- vapply(seq_along(upars), function(j) {
-          e <- h * (seq_along(upars) == j)
-          (rstan::log_prob(fits$cpp, upars + e) -
-            rstan::log_prob(fits$cpp, upars - e)) / (2 * h)
-        }, numeric(1))
-        expect_equal(as.vector(grad), fd, tolerance = 1e-6)
-      }
-      # The Stan version differentiates the Newton steps, which agrees
-      # with it to within the solver tolerance
       expect_equal(
         as.vector(grad),
         as.vector(rstan::grad_log_prob(fits$stan, upars)),
-        tolerance = 10 * case$abs_tol
+        tolerance = 1e-8
       )
+      h <- 1e-5
+      fd <- vapply(seq_along(upars), function(j) {
+        e <- h * (seq_along(upars) == j)
+        (rstan::log_prob(fits$cpp, upars + e) -
+          rstan::log_prob(fits$cpp, upars - e)) / (2 * h)
+      }, numeric(1))
+      expect_equal(as.vector(grad), fd, tolerance = 1e-6)
     }
   }
 })
