@@ -99,18 +99,6 @@ transformed parameters {
 
   // log scaling of the shifted reported cases in the back-calculation model
   vector[estimate_r ? 0 : t] noise;
-  // state hyperparameters, by component
-  vector[n_rw_components] state_rw_sd = get_params(
-    rw_sd_id, params_fixed_lookup, params_variable_lookup, params_value, params
-  );
-  vector[n_gp_components] state_gp_alpha = get_params(
-    gp_alpha_id, params_fixed_lookup, params_variable_lookup, params_value,
-    params
-  );
-  vector[n_gp_components] state_gp_rho = get_params(
-    gp_rho_id, params_fixed_lookup, params_variable_lookup, params_value,
-    params
-  );
   vector[n_states] state_init; // initial value of each state
 
   // time-varying states: Rt, or the scaling of the shifted reported cases
@@ -123,8 +111,17 @@ transformed parameters {
       append_row(
         rw_levels(state_rw_steps, rw_knots_n),
         gp_devs(
-          state_gp_eta, state_gp_alpha, state_gp_rho, gp_basis, gp_n_free,
-          gp_diff, gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
+          state_gp_eta,
+          get_params(
+            gp_alpha_id, params_fixed_lookup, params_variable_lookup,
+            params_value, params
+          ),
+          get_params(
+            gp_rho_id, params_fixed_lookup, params_variable_lookup,
+            params_value, params
+          ),
+          gp_basis, gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale,
+          gp_kernel, gp_nu
         )
       ),
       comp_run_value, comp_diff, state_run_weight, state_total, state_comp_n,
@@ -263,7 +260,14 @@ model {
   }
 
   profile("state lp") {
-    rw_steps_lp(state_rw_steps, state_rw_sd, rw_knots_n);
+    rw_steps_lp(
+      state_rw_steps,
+      get_params(
+        rw_sd_id, params_fixed_lookup, params_variable_lookup, params_value,
+        params
+      ),
+      rw_knots_n
+    );
     gaussian_process_lp(state_gp_eta);
     state_init_priors_lp(
       state_init,
