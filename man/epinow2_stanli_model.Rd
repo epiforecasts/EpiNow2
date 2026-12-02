@@ -25,15 +25,12 @@ A \code{stanli_stanmodel}.
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
-Prepares a model for \href{https://github.com/seantalts/stanli}{stanli}, as a
-\code{stanli_stanmodel} from \code{\link[stanli:as_stanmodel]{stanli::as_stanmodel()}}. This is an rstan
-\code{stanmodel} that \code{\link[rstan:sampling]{rstan::sampling()}} and \code{\link[rstan:vb]{rstan::vb()}} run on stanli, so
-the model is fitted and its output handled as for the rstan backend.
+Prepares a model for \href{https://github.com/seantalts/stanli}{stanli} with
+\code{\link[stanli:as_stanmodel]{stanli::as_stanmodel()}}. The result is an rstan \code{stanmodel} that
+\code{\link[rstan:sampling]{rstan::sampling()}} and \code{\link[rstan:vb]{rstan::vb()}} run on stanli.
 
 stanli cannot use the package's C++ header (\code{\link[=epinow2_stan_header]{epinow2_stan_header()}}), so
-the functions it implements are given pure Stan definitions instead. These
-are in \code{inst/stan/stanli}, under the same paths as the files in
-\code{inst/stan/functions/cpp} that declare the functions, and that directory
-comes first on the include path. They compute the same values and
-gradients, more slowly.
+it gets Stan definitions of the functions the header implements, from
+\code{inst/stan/stanli}, which comes first on its include path. They compute
+the same values and gradients.
 }

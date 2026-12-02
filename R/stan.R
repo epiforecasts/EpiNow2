@@ -66,17 +66,14 @@ epinow2_stan_header <- function() {
 #' Load an EpiNow2 model with the stanli backend
 #'
 #' @description `r lifecycle::badge("experimental")`
-#' Prepares a model for [stanli](https://github.com/seantalts/stanli), as a
-#' `stanli_stanmodel` from [stanli::as_stanmodel()]. This is an rstan
-#' `stanmodel` that [rstan::sampling()] and [rstan::vb()] run on stanli, so
-#' the model is fitted and its output handled as for the rstan backend.
+#' Prepares a model for [stanli](https://github.com/seantalts/stanli) with
+#' [stanli::as_stanmodel()]. The result is an rstan `stanmodel` that
+#' [rstan::sampling()] and [rstan::vb()] run on stanli.
 #'
 #' stanli cannot use the package's C++ header ([epinow2_stan_header()]), so
-#' the functions it implements are given pure Stan definitions instead. These
-#' are in `inst/stan/stanli`, under the same paths as the files in
-#' `inst/stan/functions/cpp` that declare the functions, and that directory
-#' comes first on the include path. They compute the same values and
-#' gradients, more slowly.
+#' it gets Stan definitions of the functions the header implements, from
+#' `inst/stan/stanli`, which comes first on its include path. They compute
+#' the same values and gradients.
 #'
 #' @inheritParams epinow2_cmdstan_model
 #' @return A `stanli_stanmodel`.
