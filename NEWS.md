@@ -2,6 +2,8 @@
 
 ## New features
 
+- `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
+
 ## Breaking changes
 
 - The boundary factor and number of basis functions of the approximate Gaussian process are now chosen by default from the lengthscale prior, following Riutort-Mayol et al. (2023), rather than fixed at `boundary_scale = 1.5` and `basis_prop = 0.2`. For the periodic kernel only the number of basis functions is chosen, as it has no boundary. The previous defaults approximated the default lengthscale prior poorly, particularly at the most recent time points. `estimate_infections()` now warns when the posterior lengthscale is outside the range the approximation represents accurately. Set `basis_prop` and `boundary_scale` in `gp_opts()` to restore the previous behaviour.
@@ -20,11 +22,13 @@
 ## Package changes
 
 - The package now builds eight vignettes: getting started, `estimate_infections_workflow`, `estimate_dist_workflow`, `forecasting_multiple_data_streams`, `model_overview`, `estimate_infections`, `estimate_secondary` and `estimate_truncation`. `.Rbuildignore` excludes the others; they remain available as articles on the pkgdown website. A single `render-vignettes` workflow now re-renders the precompiled vignettes, replacing the separate workflows.
+- `delay_opts()` and `gt_opts()` no longer print the `sd()` message from distspec about uncertain parameters when given an unconstrained distribution with uncertain parameters.
 - `epinow()` and `regional_epinow()` now expect `target_date` to be a `<Date>` rather than a character string. Passing a character string still works but is deprecated and triggers a warning.
 - Moved the probability distribution interface (`Gamma()`, `LogNormal()`, `NonParametric()`, `discretise()`, `get_pmf()`, `convert_to_logmean()`, `convert_to_logsd()`, and related functions) to the standalone `distspec` package, which EpiNow2 now depends on. These functions are attached when EpiNow2 is loaded, so existing code continues to work unchanged. They are also re-exported from EpiNow2 (deprecated) so that the `EpiNow2::` form keeps resolving; the re-exports will be removed in a future release.
 - Adapted the internal nonparametric-delay handling to `distspec`'s revised representation of estimated (Dirichlet-backed) distributions, which now hold their Dirichlet prior in `$pmf` rather than a separate `$estimated`/`$alpha` and a cached mean PMF. Behaviour for estimated nonparametric delays is unchanged.
 - `gt_opts()`, `delay_opts()` and `trunc_opts()` gain a `default_cdf_max` argument: the CDF level to keep an unconstrained fixed distribution up to (default `0.999`, where `1` leaves it unbounded), following `distspec`'s `cdf_max` (EpiNow2 now requires `distspec` >= 0.2.0). The default can be set globally with `options(EpiNow2.cdf_max = ...)`. The previous `default_cdf_cutoff` argument (the tail probability to drop) is deprecated; a value `x` is equivalent to `default_cdf_max = 1 - x`.
 - Increased the default number of warmup iterations in `stan_sampling_opts()` from 250 to 500 to reduce intermittent non-convergence of individual chains.
+- Added tests for input checks, helpers and plot methods of `estimate_secondary()`, `estimate_dist()`, `simulate_infections()`, `forecast_infections()` and the data preprocessing functions.
 - Added tests for backend dispatch, logging set up and the `as_forecast_sample()` methods that use mocks rather than model fits, and installed scoringutils in the coverage workflow.
 - Added unit tests for the option constructors, delay checks and utility helpers.
 - Added tests for summarising, formatting and reading back fitted and regional results.
@@ -35,6 +39,10 @@
 
 ## Bug fixes
 
+- A bug was fixed where `get_samples()` reported the reporting overdispersion of an `estimate_infections()` fit under the name `R0`.
+- A bug was fixed where `epinow()` accepted an existing file as `target_folder` and failed later while saving results.
+- A bug was fixed where breakpoints supplied in the data still changed Rt after the point from which `rt_opts(future = )` holds it constant. They are now ignored there, as they already were for a random walk set with `rw`.
+- A bug was fixed where `simulate_infections()` and `simulate_secondary()` silently recycled a `day_of_week_effect` whose length did not match the observation model's week length, rather than rejecting it with an error.
 - A bug was fixed where the number of Gaussian process basis functions was calculated from a time series length that did not match the one used in the Stan model.
 - A bug was fixed where the Gaussian process lengthscale was rescaled by the number of time points rather than their half-range, making the lengthscale slightly shorter than specified.
 - A bug was fixed where disabling the weekly reporting effect produced a spurious convergence warning from a degenerate day-of-week simplex.
@@ -52,11 +60,14 @@
 
 - The prior choice guide vignette now draws more samples in its `estimate_secondary()` examples to avoid low tail effective sample size warnings in the rendered output.
 - Clarified the Stan documentation for delay-related vectors and their lookup index arrays, naming them explicitly as ragged data structures and linking to the Stan User's Guide section on the topic.
+- Documented input consistency requirements that were previously only enforced in code but not spelled out in the function documentation, and what happens when they are not met: the distribution family and finite-maximum requirements checked by `gt_opts()`, `delay_opts()` and `trunc_opts()`; the zero-first-element requirement for nonparametric generation times; the rejection of `rt_opts(pop_period = "all")` without a non-zero `pop`, and the separate warning issued when a fixed `pop` is smaller than the cumulative case count; the requirement that `opts_list()` overrides be named by region, and that unmatched names are silently unused; and the requirement that truncation snapshots in `estimate_truncation()` cover a complete, gap-free range of dates, which is not currently checked.
 - Added worked examples to the Stan documentation for several observation-model, convolution, PMF, reproduction-number and infection helper functions, including `accumulate_reports()`.
 - Removed stray `# nolint` comments that were rendered as visible text in the `growth_to_R()`, `R_to_growth()`, `example_incubation_period`, `example_reporting_delay` and `example_truncated` documentation, moving the line-length exclusion outside the roxygen block instead.
+- Added alt text to the CRAN downloads badge in the README.
 
 ## Internal
 
+- Pinned the `stan-model-benchmark` workflow to Ubuntu 24.04, as already done for the touchstone workflow. The benchmark chains failed on the newer `ubuntu-latest` image.
 - Removed redundant namespace qualification (`pkg::fn`) on imported functions across the package, and excluded `data-raw` from linting, so `lintr` passes cleanly.
 - Shortened verbose inline comments across the package, moving rationale worth keeping into roxygen documentation instead.
 - Added fast tests for `epinow()`, `regional_epinow()` and the report helpers that replace the model fit with a mock, covering saved output, error and warning handling, logging and regional summaries.

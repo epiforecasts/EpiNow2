@@ -237,7 +237,7 @@ get_seeding_time <- function(delays, generation_time, rt = rt_opts()) {
 #' @param object A fitted model object (e.g., from `estimate_infections()`)
 #' @param format Character string specifying the output format. For model
 #'   classes backed by a Stan fit (`estimate_infections`, `epinow`,
-#'   `estimate_secondary`, `estimate_truncation`):
+#'   `estimate_secondary`, `estimate_truncation`, `estimate_dist`):
 #'   - `"data.table"` (default): a long-format `<data.table>` with dates and
 #'     other metadata added.
 #'   - `"list"`: the raw named list of arrays as returned by
@@ -364,6 +364,29 @@ get_samples.estimate_truncation <- function(
   # extract_delays returns data.table with variable column
   samples <- extract_delays(raw_samples, args = object$args)
   samples[]
+}
+
+#' @rdname get_samples
+#' @export
+get_samples.estimate_dist <- function(
+  object, format = c("data.table", "list"), ...
+) {
+  format <- arg_match(format)
+  raw_samples <- extract_stan_samples(object$fit)
+
+  if (format == "list") {
+    return(raw_samples)
+  }
+
+  delay_params <- raw_samples$delay_params
+  param_names <- .get_param_names(object$args$dist)
+  rbindlist(lapply(seq_along(param_names), function(i) {
+    data.table(
+      variable = param_names[i],
+      sample = seq_len(nrow(delay_params)),
+      value = delay_params[, i]
+    )
+  }))
 }
 
 #' Format sample predictions
