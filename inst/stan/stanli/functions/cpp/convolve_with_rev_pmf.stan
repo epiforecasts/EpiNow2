@@ -1,6 +1,4 @@
-// stanli cannot use the C++ header, so it finds this Stan definition before
-// the declaration at the same path under inst/stan. The tests load it with a
-// _stan suffix to compare it with the C++ version.
+// Pure Stan definition for stanli, which cannot use the C++ header.
 
 /**
  * Calculate convolution indices for the case where s <= xlen
@@ -36,7 +34,6 @@ array[] int calc_conv_indices_len(int s, int xlen, int ylen) {
   return {start_x, end_x, start_y, end_y};
 }
 
-// Documented in functions/cpp/convolve_with_rev_pmf.stan.
 vector convolve_with_rev_pmf(vector x, vector y, int len) {
   int xlen = num_elements(x);
   int ylen = num_elements(y);

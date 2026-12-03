@@ -1,8 +1,5 @@
-// stanli cannot use the C++ header, so it finds this Stan definition before
-// the declaration at the same path under inst/stan. The tests load it with a
-// _stan suffix to compare it with the C++ version.
+// Pure Stan definition for stanli, which cannot use the C++ header.
 
-// Documented in functions/cpp/renewal_infections.stan.
 vector renewal_infections(vector seed, vector R, vector gt_rev_pmf, real pop,
                           int use_pop, data real pop_floor, int nht) {
   int uot = num_elements(seed);

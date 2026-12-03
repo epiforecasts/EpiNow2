@@ -1,6 +1,4 @@
-// stanli cannot use the C++ header, so it finds this Stan definition before
-// the declaration at the same path under inst/stan. The tests load it with a
-// _stan suffix to compare it with the C++ version.
+// Pure Stan definition for stanli, which cannot use the C++ header.
 
 /**
  * Helper function for calculating r from R using Newton's method
@@ -26,7 +24,6 @@ real R_to_r_newton_step(real R, real r, vector pmf) {
   return(ret);
 }
 
-// Documented in functions/cpp/R_to_r.stan.
 real R_to_r(real R, vector gt_rev_pmf, data real abs_tol) {
   int gt_len = num_elements(gt_rev_pmf);
   vector[gt_len] gt_pmf = reverse(gt_rev_pmf);

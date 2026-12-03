@@ -1,28 +1,38 @@
 library("data.table")
 library("lifecycle")
 
-#' Write the stanli Stan definitions of the C++ functions for the tests
-#'
-#' Every function a file defines gets a `_stan` suffix, so the tests can load
-#' it next to the C++ version of the same name.
-#'
-#' @return The directory holding `<name>_stan.stan` for each C++ function.
-stan_reference_dir <- function() {
-  dir <- file.path(tempdir(), "epinow2-stan-reference")
-  dir.create(dir, showWarnings = FALSE)
-  src <- system.file("stan/stanli/functions/cpp", package = "EpiNow2")
-  for (file in list.files(src, pattern = "\\.stan$")) {
-    code <- readLines(file.path(src, file))
-    defs <- regmatches(
-      code, regexpr("^(?![ /*}])[^(]*?\\K\\w+(?=\\()", code, perl = TRUE)
-    )
-    for (def in defs) {
-      code <- gsub(paste0("\\b", def, "\\("), paste0(def, "_stan("), code)
+# Copies the stanli Stan definitions with a _stan suffix on every function
+# they define, so the tests can load them next to the C++ versions.
+stan_reference_dir <- local({
+  dir <- NULL
+  function() {
+    if (!is.null(dir)) {
+      return(dir)
     }
-    writeLines(code, file.path(dir, sub("\\.stan$", "_stan.stan", file)))
+    out <- file.path(tempdir(), "epinow2-stan-reference")
+    dir.create(out, showWarnings = FALSE)
+    src <- system.file("stan/stanli/functions/cpp", package = "EpiNow2")
+    for (file in list.files(src, pattern = "\\.stan$")) {
+      code <- readLines(file.path(src, file))
+      defs <- regmatches(
+        code, regexpr("^(?![ /*}])[^(]*?\\K\\w+(?=\\()", code, perl = TRUE)
+      )
+      for (def in defs) {
+        code <- gsub(paste0("\\b", def, "\\("), paste0(def, "_stan("), code)
+      }
+      # Each file is named after its C++ function, which must not be left
+      # unrenamed or the tests would compare the C++ function with itself.
+      cpp <- sub("\\.stan$", "", file)
+      if (any(grepl(paste0("\\b", cpp, "\\("), code)) ||
+        !any(grepl(paste0("\\b", cpp, "_stan\\("), code))) {
+        stop("Could not rename ", cpp, "() in ", file, call. = FALSE)
+      }
+      writeLines(code, file.path(out, paste0(cpp, "_stan.stan")))
+    }
+    dir <<- out
+    out
   }
-  dir
-}
+})
 
 if (identical(Sys.getenv("NOT_CRAN"), "true")) {
   files <- c(
