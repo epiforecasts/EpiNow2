@@ -1,6 +1,29 @@
 library("data.table")
 library("lifecycle")
 
+#' Write the stanli Stan definitions of the C++ functions for the tests
+#'
+#' Every function a file defines gets a `_stan` suffix, so the tests can load
+#' it next to the C++ version of the same name.
+#'
+#' @return The directory holding `<name>_stan.stan` for each C++ function.
+stan_reference_dir <- function() {
+  dir <- file.path(tempdir(), "epinow2-stan-reference")
+  dir.create(dir, showWarnings = FALSE)
+  src <- system.file("stan/stanli/functions/cpp", package = "EpiNow2")
+  for (file in list.files(src, pattern = "\\.stan$")) {
+    code <- readLines(file.path(src, file))
+    defs <- regmatches(
+      code, regexpr("^(?![ /*}])[^(]*?\\K\\w+(?=\\()", code, perl = TRUE)
+    )
+    for (def in defs) {
+      code <- gsub(paste0("\\b", def, "\\("), paste0(def, "_stan("), code)
+    }
+    writeLines(code, file.path(dir, sub("\\.stan$", "_stan.stan", file)))
+  }
+  dir
+}
+
 if (identical(Sys.getenv("NOT_CRAN"), "true")) {
   files <- c(
     "primarycensored.stan",
@@ -9,9 +32,7 @@ if (identical(Sys.getenv("NOT_CRAN"), "true")) {
     "rt.stan", "infections.stan", "delays.stan", "generated_quantities.stan"
   )
   if (!(tolower(Sys.info()[["sysname"]]) %in% "windows")) {
-    # Copied under other names, as functions/ has files with the same names
-    references <- c("convolve.stan", "renewal.stan", "rt.stan")
-    reference_copies <- sub("\\.stan$", "_reference.stan", references)
+    references <- list.files(stan_reference_dir(), full.names = TRUE)
     stan_fn_dir <- file.path(tempdir(), "epinow2-stan-functions")
     dir.create(stan_fn_dir, showWarnings = FALSE)
     file.copy(
@@ -19,15 +40,13 @@ if (identical(Sys.getenv("NOT_CRAN"), "true")) {
         file.path(
           system.file("stan/functions", package = "EpiNow2"), files
         ),
-        file.path(
-          system.file("stan/reference", package = "EpiNow2"), references
-        )
+        references
       ),
-      file.path(stan_fn_dir, c(files, reference_copies)),
+      stan_fn_dir,
       overwrite = TRUE
     )
     suppressMessages(
-      expose_stan_fns(c(files, reference_copies), target_dir = stan_fn_dir)
+      expose_stan_fns(c(files, basename(references)), target_dir = stan_fn_dir)
     )
   }
 }
@@ -83,7 +102,10 @@ stan_test_model <- function(file) {
   stanc_ret <- rstan::stanc(
     test_path("stan", file),
     allow_undefined = TRUE,
-    isystem = c(system.file("stan", package = "EpiNow2"), test_path("stan"))
+    isystem = c(
+      system.file("stan", package = "EpiNow2"), stan_reference_dir(),
+      test_path("stan")
+    )
   )
   code <- strsplit(stanc_ret$cppcode, "\n", fixed = TRUE)[[1]]
   at <- match("#include <stan/model/model_header.hpp>", trimws(code))
