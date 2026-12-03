@@ -582,7 +582,7 @@ globalVariables(
     "..lowers", "..upper_CrI", "..uppers", "timing", "dataset", "last_confirm",
     "report_date", "secondary", "id", "conv", "meanlog", "primary", "scaled",
     "scaling", "sdlog", "lookup", "new_draw", ".draw", "p", "distribution",
-    "accumulate", "..present", "..keep", "reported_cases", "counter",
+    "accumulate", "..present", "..keep", "..first", "reported_cases", "counter",
     "future_accumulate", "idx", "horizon", "obs_idx", "predicted",
     "quantile_level", "forecast_date"
   )
