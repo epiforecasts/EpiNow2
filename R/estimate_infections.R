@@ -189,8 +189,7 @@ estimate_infections <- function(data,
   # Add initial zeroes
   model_data <- pad_reported_cases(model_data, seeding_time)
 
-  # Rt (renewal model) or the latent infections (back-calculation) vary over
-  # time, as a state built from the Gaussian process and breakpoint settings
+  # the time-varying state is Rt, or infections when back-calculating
   r_prior <- NULL
   i_prior <- NULL
   if (isTRUE(rt$use_rt)) {

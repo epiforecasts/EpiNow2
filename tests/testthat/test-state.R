@@ -52,7 +52,7 @@ test_that("create_stan_params emits random walk state data", {
   # the knot after the free window (30 days) is dropped
   expect_identical(out$rw_knots_n, array(2L))
   expect_identical(out$rw_knots, array(c(5L, 15L)))
-  # the state is constant from each knot, so it has a run per walk level
+  # the state is constant from each knot: one segment per walk level
   expect_identical(out$state_seg_n, array(3L))
   expect_identical(out$comp_run_value, array(1:3))
   # the step sd is a parameter of its own, after the level
@@ -112,8 +112,7 @@ test_that("create_stan_params emits a composed GP and random walk state", {
   expect_identical(out$state_comp_n, array(2L))
   expect_identical(out$comp_type, array(c(1L, 0L)))
   expect_identical(out$comp_diff, array(c(1L, 1L)))
-  # the state has a run at every time point; the Gaussian process deviations
-  # follow the random walk's three levels
+  # a segment at every time point; GP values follow the three walk levels
   expect_identical(
     out$comp_run_value,
     array(c(3L + 1:30, 1L + findInterval(1:30, c(7L, 14L))))
@@ -153,8 +152,7 @@ test_that("create_stan_params places the prior and differencing separately", {
       expect_identical(out$state_prior_on, array(as.integer(initial)))
       expect_identical(out$comp_diff, array(as.integer(diff)))
       expect_identical(out$gp_diff, array(as.integer(diff)))
-      # the level keeps its prior, which the model applies to the initial
-      # value instead when the prior is on the initial value
+      # with prior_on = "initial" the prior applies to the initial value
       expect_equal(as.numeric(out$prior_dist_params[1:2]), c(0.4, 0.05))
       expect_identical(
         as.integer(out$params_skip_state_init_prior),
@@ -214,8 +212,7 @@ test_that("random walk levels match the breakpoint index of rw = 7", {
       Normal(0.5, 0.1), components = list(rw_component(seq(7L, 28L, 7L)))
     )
   ))
-  # previous implementation: level index floor(i / rw) + 1 at each observed
-  # day
+  # level index floor(i / rw) + 1 at each observed day
   expect_identical(
     as.integer(out$comp_run_value[out$state_seg[1:30]]),
     as.integer(floor(seq_len(30) / 7) + 1)
@@ -229,8 +226,7 @@ test_that("random walk levels point into the stacked levels of all walks", {
       components = list(rw_component(c(5L, 15L)), rw_component(10L))
     )
   ))
-  # runs start at 1 and at every knot; the second walk's two levels follow
-  # the first walk's three
+  # segments start at 1 and at every knot; levels 4 and 5 are the second walk
   expect_identical(out$state_seg_n, array(4L))
   expect_identical(
     out$comp_run_value, array(c(1L, 2L, 2L, 3L, 4L, 4L, 5L, 5L))

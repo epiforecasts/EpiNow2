@@ -16,6 +16,6 @@ steps.}
 A component list for \code{\link[=new_state]{new_state()}}.
 }
 \description{
-A random walk acts on first differences: it steps at each knot.
+The walk acts on first differences and steps at each knot.
 }
 \keyword{internal}

@@ -19,10 +19,8 @@ The internal state specification of Rt, or the prior of \code{rt} when
 Rt does not vary over time.
 }
 \description{
-Translates the Rt settings into the state the model fits: the prior of
-\code{\link[=rt_opts]{rt_opts()}} applies to the initial reproduction number, a Gaussian process
-(if \code{gp} is given) acts on log Rt itself (\code{gp_on = "R0"}) or on its first
-differences (\code{gp_on = "R_t-1"}), and a random walk steps on every \code{rw}-th
-day or, without \code{rw}, on the days flagged in the \code{breakpoint} column.
+The prior of \code{\link[=rt_opts]{rt_opts()}} applies to the initial Rt. A Gaussian process acts
+on log Rt (\code{gp_on = "R0"}) or on its first differences (\code{gp_on = "R_t-1"}).
+A random walk steps every \code{rw} days or, if \code{rw} is 0, at the breakpoints.
 }
 \keyword{internal}

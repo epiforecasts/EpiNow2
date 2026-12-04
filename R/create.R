@@ -253,11 +253,9 @@ create_rt_data <- function(rt = rt_opts(), delay = 0, horizon = 0,
 
 #' Build the time-varying state of the reproduction number
 #'
-#' Translates the Rt settings into the state the model fits: the prior of
-#' [rt_opts()] applies to the initial reproduction number, a Gaussian process
-#' (if `gp` is given) acts on log Rt itself (`gp_on = "R0"`) or on its first
-#' differences (`gp_on = "R_t-1"`), and a random walk steps on every `rw`-th
-#' day or, without `rw`, on the days flagged in the `breakpoint` column.
+#' The prior of [rt_opts()] applies to the initial Rt. A Gaussian process acts
+#' on log Rt (`gp_on = "R0"`) or on its first differences (`gp_on = "R_t-1"`).
+#' A random walk steps every `rw` days or, if `rw` is 0, at the breakpoints.
 #'
 #' @param rt An `<rt_opts>` object.
 #' @param gp A `<gp_opts>` object, or `NULL` for no Gaussian process.
@@ -292,10 +290,9 @@ rt_state_spec <- function(rt, gp, breakpoints) {
 #' Build the time-varying state of latent infections for back-calculation
 #'
 #' @param gp A `<gp_opts>` object, or `NULL` for no Gaussian process.
-#' @return The internal state specification: the log scaling of the shifted
-#'   reported cases, a stationary Gaussian process around zero over the whole
-#'   time series and forecast horizon, or `NULL` when `gp` is `NULL`
-#'   (infections are then the shifted reported cases themselves).
+#' @return A state for the log scaling of the shifted reported cases: a
+#'   Gaussian process around zero over the whole time series and horizon, or
+#'   `NULL` when `gp` is `NULL`.
 #' @keywords internal
 backcalc_state_spec <- function(gp) {
   if (is.null(gp)) {
@@ -335,9 +332,8 @@ create_backcalc_data <- function(backcalc = backcalc_opts()) {
 #' Number of time points modelled by the Gaussian process
 #'
 #' @description
-#' Mirrors `gp_noise_points()` in the Stan model: a differenced Gaussian
-#' process models the increments between successive time points, of which
-#' there is one fewer than time points.
+#' A Gaussian process on first differences has one point fewer than its free
+#' window.
 #'
 #' @inheritParams gp_ls_range
 #' @return An integer giving the number of time points.
@@ -661,11 +657,9 @@ create_delay_inits <- function(stan_data) {
 #' plausible values.
 #' @details
 #' Each parameter, including the level and hyperparameters of a time-varying
-#' state, is initialised from its prior.
-#'
-#' Infection model fields (`estimate_r` and `week_effect`) may be absent, as
-#' in the secondary and truncation models. Their components are then
-#' initialised as empty.
+#' state, is initialised from its prior. Infection model fields (`estimate_r`
+#' and `week_effect`) are absent in the secondary and truncation models, and
+#' their components are then initialised as empty.
 #' @param stan_data A list of data as produced by [create_stan_data()].
 #' @inheritParams create_stan_params
 #' @return An initial condition generating function
@@ -684,15 +678,16 @@ create_initial_conditions <- function(stan_data, params) {
       out$initial_infections <- array(numeric(0))
     }
     out$state_rw_steps <- array(rnorm(stan_data$n_rw_knots %||% 0, 0, 0.1))
-    out$state_gp_eta <- array(rnorm(
-      sum(stan_data$gp_M * (1 + (stan_data$gp_kernel == 1))), 0, 0.1
-    ))
+    # the periodic kernel has two coefficients per basis function
+    n_gp_eta <- sum(stan_data$gp_M * (1 + (stan_data$gp_kernel == 1)))
+    out$state_gp_eta <- array(rnorm(n_gp_eta, 0, 0.1))
 
     if (isTRUE(stan_data$week_effect > 0)) {
       out$day_of_week_simplex <- array(
         rep(1 / stan_data$week_effect, stan_data$week_effect)
       )
     }
+    # match the parameter order of create_stan_params()
     params <- Filter(function(p) !is.null(p$dist), params)
     params <- create_state_data(
       params, stan_data$seeding_time, stan_data$t, stan_data$horizon
@@ -1022,8 +1017,7 @@ create_stan_delays <- function(..., time_points = 1L) {
 ##' @param params A list of `<EpiNow2.params>` as created by [make_param()]
 ##'
 ##' @param seeding_time,t,horizon The seeding time, total modelled time and
-##'   forecast horizon, which set the windows over which a time-varying state
-##'   varies. Unused when no parameter varies over time.
+##'   forecast horizon, used to set the windows of time-varying states.
 ##'
 ##' @return A list of variables as expected by the stan model
 ##' @importFrom data.table fcase
@@ -1043,8 +1037,7 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
     tparams <- transpose(params)
   }
 
-  ## a time-varying parameter is estimated as the level of its state, with
-  ## the state's hyperparameters appended as parameters
+  ## replace each state by its level and append its hyperparameters
   states <- create_state_data(params, seeding_time, t, horizon)
   params <- states$params
   tparams <- transpose(params)
@@ -1101,8 +1094,7 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
     prior_dist_params <- numeric(0)
   }
 
-  ## when a state's prior is on its initial value, the model applies the
-  ## prior of its level there instead
+  ## the prior of these levels applies to the initial value of the state
   params_skip_state_init_prior <- rep(0L, length(params) - sum(fixed))
   init_prior_ids <- states$data$state_param_id[
     states$data$state_prior_on == 1
@@ -1137,12 +1129,10 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
 
 #' Create the stan data of the time-varying states
 #'
-#' A parameter whose distribution is a `<state_spec>` (see [new_state()])
-#' varies over time. Its level keeps the prior of the state, and the
-#' hyperparameters of the state's components become parameters of their own,
-#' appended after the existing ones: the step standard deviation of a random
-#' walk (`bp_sd`), and the magnitude (`alpha`) and lengthscale (`rho`) of a
-#' Gaussian process.
+#' A parameter with a `<state_spec>` distribution (see [new_state()]) varies
+#' over time and keeps the prior of the state for its level. The
+#' hyperparameters of the components are appended as new parameters: `bp_sd`
+#' for a random walk, and `alpha` and `rho` for a Gaussian process.
 #'
 #' @param params A list of `<EpiNow2.params>` without `NULL` distributions, so
 #'   that positions match the stan parameter ids.
@@ -1169,8 +1159,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     gp_nu = numeric(0), gp_w0 = numeric(0)
   )
   hyper_params <- list()
-  ## which entries of comp_run_value point into the Gaussian process
-  ## deviations, which follow the levels of all random walks
+  ## flags entries of comp_run_value that index Gaussian process values
   run_is_gp <- logical(0)
   for (i in seq_along(params)) {
     state <- params[[i]]$dist
@@ -1194,8 +1183,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     span <- state_window(
       state$future, spans_seeding = name == "I", seeding_time, t, horizon
     )
-    ## knots after the free window would step a held state and are dropped
-    ## below; a random walk left without any has nothing to estimate
+    ## drop random walks with no knot inside the free window
     state$components <- Filter(
       function(comp) comp$type != "rw" || any(comp$knots <= span$n_free),
       state$components
@@ -1228,14 +1216,12 @@ create_state_data <- function(params, seeding_time, t, horizon) {
         out$n_rw_components <- out$n_rw_components + 1L
         out$comp_type <- c(out$comp_type, 0L)
         kept_knots <- comp$knots[comp$knots <= span$n_free]
-        ## the levels of earlier walks come first in the stacked levels, one
-        ## more per walk than its number of knots
+        ## earlier walks have one level per knot plus an initial level
         level_offset <- length(out$rw_knots) + length(out$rw_knots_n)
         out$rw_sd_id <- c(out$rw_sd_id, first_id)
         out$rw_knots_n <- c(out$rw_knots_n, length(kept_knots))
         out$rw_knots <- c(out$rw_knots, kept_knots)
-        ## level of the walk at each run: one more than the number of knots
-        ## passed
+        ## walk level at the start of each segment
         run_value <- level_offset + 1L + findInterval(runs$start, kept_knots)
         hyper_params <- c(
           hyper_params, list(make_param("bp_sd", comp$sd, lower_bound = 0))
@@ -1252,7 +1238,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
           ))
         }
         basis <- gp_basis_settings(gp, n_points, gp_type)
-        ## a state with a Gaussian process has a run at every free time point
+        ## with a Gaussian process every free time point is a segment
         run_value <- sum(out$gp_n_free) + runs$start
         out$n_gp_components <- out$n_gp_components + 1L
         out$comp_type <- c(out$comp_type, 1L)
@@ -1275,6 +1261,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     }
   }
   out$n_rw_knots <- length(out$rw_knots)
+  ## Gaussian process values are stored after all random walk levels
   n_rw_levels <- out$n_rw_knots + out$n_rw_components
   out$comp_run_value <- out$comp_run_value + n_rw_levels * run_is_gp
   out$n_comp_runs <- length(out$comp_run_value)
@@ -1284,12 +1271,11 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   list(params = c(params, hyper_params), data = out)
 }
 
-#' Whether a state is its one component's values as they are
+#' Test whether a state equals its single component
 #'
-#' The model copies a direct state from its component rather than assembling
-#' it (see `get_all_states()` in `inst/stan/functions/state.stan`): a
-#' Gaussian process on the identity scale around a level fixed at zero, with
-#' nothing to centre and varying over its whole trajectory.
+#' A direct state is a single Gaussian process on the level itself, on the
+#' identity scale around zero, varying over the whole trajectory. The model
+#' copies it from the component without assembling it.
 #'
 #' @param state A `<state_spec>` (see [new_state()]).
 #' @param span The windows of the state (see [state_window()]).
@@ -1312,11 +1298,10 @@ is_direct_state <- function(state, span) {
 #'   (as latent infections do) or only the observed period and forecast
 #'   horizon.
 #' @inheritParams create_stan_params
-#' @return A list with the trajectory length (`total`), the free window over
-#'   which the state varies before holding its last value (`n_free`), and the
-#'   window over which components on first differences are centred
-#'   (`n_centre`): the observation window, or the free window if that ends
-#'   earlier.
+#' @return A list with `total`, the trajectory length; `n_free`, the number
+#'   of time points before the state holds its last value; and `n_centre`,
+#'   the number over which differenced components are centred (the observed
+#'   window, or `n_free` if shorter).
 #' @keywords internal
 state_window <- function(future, spans_seeding, seeding_time, t, horizon) {
   total <- if (spans_seeding) t else t - seeding_time
@@ -1332,21 +1317,21 @@ state_window <- function(future, spans_seeding, seeding_time, t, horizon) {
   )
 }
 
-#' Runs of time points over which a state is constant
+#' Segments of time points over which a state is constant
 #'
-#' A state with a Gaussian process varies at every time point of its free
-#' window. One made only of random walks changes only at their knots. Either
-#' way it holds its last value after the free window. The Stan model applies
-#' the inverse link once per run rather than once per time point.
+#' A state with a Gaussian process changes at every time point of its free
+#' window. A state made only of random walks changes at their knots. After
+#' the free window it holds its last value. The model applies the inverse link
+#' once per segment.
 #'
 #' @param components The components of the state (see [new_state()]).
 #' @param span The windows of the state, from [state_window()].
-#' @return A list with `start`, the first time point of each run, and `seg`,
-#'   the run of each time point of the trajectory.
+#' @return A list with `start`, the first time point of each segment, and
+#'   `seg`, the segment of each time point of the trajectory.
 #' @keywords internal
 state_runs <- function(components, span) {
-  has_gp <- any(vapply(components, function(comp) comp$type == "gp", TRUE))
-  run_start <- if (has_gp) {
+  types <- vapply(components, function(comp) comp$type, character(1))
+  run_start <- if (any(types == "gp")) {
     seq_len(span$n_free)
   } else {
     all_knots <- unlist(lapply(components, function(comp) comp$knots))

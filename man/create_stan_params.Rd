@@ -15,8 +15,7 @@ create_stan_params(
 \item{params}{A list of \verb{<EpiNow2.params>} as created by \code{\link[=make_param]{make_param()}}}
 
 \item{seeding_time, t, horizon}{The seeding time, total modelled time and
-forecast horizon, which set the windows over which a time-varying state
-varies. Unused when no parameter varies over time.}
+forecast horizon, used to set the windows of time-varying states.}
 }
 \value{
 A list of variables as expected by the stan model

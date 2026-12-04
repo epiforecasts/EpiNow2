@@ -22,10 +22,8 @@ plausible values.
 }
 \details{
 Each parameter, including the level and hyperparameters of a time-varying
-state, is initialised from its prior.
-
-Infection model fields (\code{estimate_r} and \code{week_effect}) may be absent, as
-in the secondary and truncation models. Their components are then
-initialised as empty.
+state, is initialised from its prior. Infection model fields (\code{estimate_r}
+and \code{week_effect}) are absent in the secondary and truncation models, and
+their components are then initialised as empty.
 }
 \keyword{internal}

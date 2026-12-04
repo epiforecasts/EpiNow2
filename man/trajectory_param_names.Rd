@@ -8,14 +8,13 @@ trajectory_param_names(stan_data)
 }
 \arguments{
 \item{stan_data}{The stan data list, as returned by \code{\link[=create_stan_params]{create_stan_params()}}
-(or stored in a fit's \code{args}).}
+(or the \code{args} of a fit).}
 }
 \value{
 A character vector of parameter names.
 }
 \description{
-The model reports these parameters as trajectories over time (see the
-\code{trajectory} argument of \code{\link[=make_param]{make_param()}}), so their sampled levels are not
-reported as scalars.
+Parameters made with \code{trajectory = TRUE} in \code{\link[=make_param]{make_param()}} are reported
+over time. Their sampled levels are left out of scalar summaries.
 }
 \keyword{internal}

@@ -14,8 +14,7 @@ with one Gaussian process.}
 An integer giving the number of time points.
 }
 \description{
-Mirrors \code{gp_noise_points()} in the Stan model: a differenced Gaussian
-process models the increments between successive time points, of which
-there is one fewer than time points.
+A Gaussian process on first differences has one point fewer than its free
+window.
 }
 \keyword{internal}

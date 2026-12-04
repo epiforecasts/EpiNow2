@@ -820,7 +820,7 @@ test_that("estimate_infections builds the Rt state from the Rt settings", {
   )$data
   expect_identical(state_components(no_bp, "R")$type, 1L)
 
-  # a breakpoint after the point Rt is held from has no effect, as with `rw`
+  # a breakpoint after Rt is held has no effect
   late_bp <- data.table::copy(reported_cases)
   late_bp[, breakpoint := as.integer(date == max(date) - 2)]
   expect_identical(
@@ -907,7 +907,7 @@ test_that("an initial-value prior does not bound the level of the Rt state", {
   model <- stanmodels$estimate_infections
   fit <- suppressMessages(rstan::sampling(model, data = data, chains = 0))
   init <- captured$init()
-  # a level above the prior's maximum is a valid parameter value
+  # a level above the maximum of the prior is a valid parameter value
   init$params[level] <- 5
   expect_no_error(rstan::unconstrain_pars(fit, init))
 })

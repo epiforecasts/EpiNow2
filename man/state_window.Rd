@@ -14,15 +14,13 @@ state_window(future, spans_seeding, seeding_time, t, horizon)
 horizon.}
 
 \item{seeding_time, t, horizon}{The seeding time, total modelled time and
-forecast horizon, which set the windows over which a time-varying state
-varies. Unused when no parameter varies over time.}
+forecast horizon, used to set the windows of time-varying states.}
 }
 \value{
-A list with the trajectory length (\code{total}), the free window over
-which the state varies before holding its last value (\code{n_free}), and the
-window over which components on first differences are centred
-(\code{n_centre}): the observation window, or the free window if that ends
-earlier.
+A list with \code{total}, the trajectory length; \code{n_free}, the number
+of time points before the state holds its last value; and \code{n_centre},
+the number over which differenced components are centred (the observed
+window, or \code{n_free} if shorter).
 }
 \description{
 Windows over which a state varies and is centred

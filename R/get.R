@@ -974,7 +974,7 @@ extract_scalar_params <- function(x, stan_data) {
     posterior_to_normal(posterior, lookup_idxs[i])
   })
   names(result) <- param_names[valid]
-  # parameters reported as trajectories are not scalars
+  # drop parameters reported as trajectories
   result[!names(result) %in% trajectory_param_names(stan_data)]
 }
 

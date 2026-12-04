@@ -49,8 +49,8 @@ extract_latent_state <- function(param, samples, dates) {
 
 #' Extract breakpoint effects
 #'
-#' The effects of breakpoints (and of the steps set by `rw` in [rt_opts()])
-#' are the steps of the random walk on log Rt.
+#' Breakpoint effects, including the steps set by `rw` in [rt_opts()], are
+#' the steps of the random walk on log Rt.
 #'
 #' @param samples Extracted stan model (using [rstan::extract()])
 #' @param data Stan data list.
@@ -101,7 +101,7 @@ extract_parameters <- function(samples, args) {
     }
   }
 
-  # parameters the model reports as trajectories are not reported as scalars
+  # skip parameters reported as trajectories
   trajectory_params <- trajectory_param_names(args)
 
   # Extract all columns

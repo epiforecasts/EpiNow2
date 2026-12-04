@@ -2,7 +2,7 @@
 % Please edit documentation in R/create.R
 \name{state_runs}
 \alias{state_runs}
-\title{Runs of time points over which a state is constant}
+\title{Segments of time points over which a state is constant}
 \usage{
 state_runs(components, span)
 }
@@ -12,13 +12,13 @@ state_runs(components, span)
 \item{span}{The windows of the state, from \code{\link[=state_window]{state_window()}}.}
 }
 \value{
-A list with \code{start}, the first time point of each run, and \code{seg},
-the run of each time point of the trajectory.
+A list with \code{start}, the first time point of each segment, and
+\code{seg}, the segment of each time point of the trajectory.
 }
 \description{
-A state with a Gaussian process varies at every time point of its free
-window. One made only of random walks changes only at their knots. Either
-way it holds its last value after the free window. The Stan model applies
-the inverse link once per run rather than once per time point.
+A state with a Gaussian process changes at every time point of its free
+window. A state made only of random walks changes at their knots. After
+the free window it holds its last value. The model applies the inverse link
+once per segment.
 }
 \keyword{internal}

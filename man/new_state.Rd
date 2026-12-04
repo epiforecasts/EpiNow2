@@ -32,9 +32,7 @@ the time point, relative to the end of the data, from which it is held.}
 A \verb{<state_spec>} object.
 }
 \description{
-A state is a parameter that varies over time. Its trajectory is a level
-plus the sum of its components, on the link scale. The prior of the state
-applies either to the level (\code{"mean"}) or to the initial value of the
-trajectory (\code{"initial"}).
+A state is a parameter that varies over time. On the link scale, its
+trajectory is a level plus the sum of its components.
 }
 \keyword{internal}

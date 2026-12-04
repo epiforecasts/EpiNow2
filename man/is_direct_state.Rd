@@ -2,7 +2,7 @@
 % Please edit documentation in R/create.R
 \name{is_direct_state}
 \alias{is_direct_state}
-\title{Whether a state is its one component's values as they are}
+\title{Test whether a state equals its single component}
 \usage{
 is_direct_state(state, span)
 }
@@ -15,9 +15,8 @@ is_direct_state(state, span)
 Logical.
 }
 \description{
-The model copies a direct state from its component rather than assembling
-it (see \code{get_all_states()} in \code{inst/stan/functions/state.stan}): a
-Gaussian process on the identity scale around a level fixed at zero, with
-nothing to centre and varying over its whole trajectory.
+A direct state is a single Gaussian process on the level itself, on the
+identity scale around zero, varying over the whole trajectory. The model
+copies it from the component without assembling it.
 }
 \keyword{internal}

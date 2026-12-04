@@ -14,9 +14,9 @@ distribution of the parameter; default: NULL}
 
 \item{lower_bound}{Numeric, lower bound for the parameter; default: -Inf}
 
-\item{trajectory}{Logical, whether the model reports the parameter as a
-trajectory over time, in which case it may be given a time-varying state
-and its sampled level is not reported as a scalar; default: \code{FALSE}}
+\item{trajectory}{Logical, whether the model reports the parameter over
+time. Only such a parameter may have a time-varying state. Its level is
+not reported as a scalar; default: \code{FALSE}}
 }
 \value{
 A list with the parameter details, classed as "EpiNow2.param"

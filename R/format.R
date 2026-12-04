@@ -260,7 +260,7 @@ format_samples_with_dates <- function(raw_samples, args, observations) {
     out$infections <- infections[date >= min(reported_dates)]
   }
 
-  # Breakpoint effects (if present in model)
+  # Breakpoint effects
   out$breakpoints <- extract_breakpoints(raw_samples, args)
 
   # Growth rate

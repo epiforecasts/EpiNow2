@@ -54,8 +54,7 @@ get_test_fixtures <- local({
   }
 })
 
-# mark the named parameters as reported trajectories, so that they may take a
-# time-varying state in create_stan_params()
+# mark the named parameters as trajectories so they can take a state
 as_trajectory <- function(params, names) {
   lapply(params, function(p) {
     if (p$name %in% names) p$trajectory <- TRUE

@@ -16,7 +16,7 @@ A \verb{<data.table>} with columns: strat, sample, value, or \code{NULL} if
 the model has no breakpoints.
 }
 \description{
-The effects of breakpoints (and of the steps set by \code{rw} in \code{\link[=rt_opts]{rt_opts()}})
-are the steps of the random walk on log Rt.
+Breakpoint effects, including the steps set by \code{rw} in \code{\link[=rt_opts]{rt_opts()}}, are
+the steps of the random walk on log Rt.
 }
 \keyword{internal}

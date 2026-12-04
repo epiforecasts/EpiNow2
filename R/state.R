@@ -1,9 +1,7 @@
 #' Construct the internal specification of a time-varying state
 #'
-#' A state is a parameter that varies over time. Its trajectory is a level
-#' plus the sum of its components, on the link scale. The prior of the state
-#' applies either to the level (`"mean"`) or to the initial value of the
-#' trajectory (`"initial"`).
+#' A state is a parameter that varies over time. On the link scale, its
+#' trajectory is a level plus the sum of its components.
 #'
 #' @param prior A `<dist_spec>` giving the prior of the state.
 #' @param prior_on Character, where `prior` applies: `"mean"` (the level) or
@@ -44,7 +42,7 @@ gp_component <- function(gp, diff) {
 
 #' Build a random walk component
 #'
-#' A random walk acts on first differences: it steps at each knot.
+#' The walk acts on first differences and steps at each knot.
 #'
 #' @param knots Integer vector of the time points at which the walk steps.
 #' @param sd A `<dist_spec>` giving the prior on the standard deviation of the
@@ -67,12 +65,11 @@ is_state_spec <- function(x) {
 
 #' Names of parameters reported as trajectories
 #'
-#' The model reports these parameters as trajectories over time (see the
-#' `trajectory` argument of [make_param()]), so their sampled levels are not
-#' reported as scalars.
+#' Parameters made with `trajectory = TRUE` in [make_param()] are reported
+#' over time. Their sampled levels are left out of scalar summaries.
 #'
 #' @param stan_data The stan data list, as returned by [create_stan_params()]
-#'   (or stored in a fit's `args`).
+#'   (or the `args` of a fit).
 #' @return A character vector of parameter names.
 #' @keywords internal
 trajectory_param_names <- function(stan_data) {

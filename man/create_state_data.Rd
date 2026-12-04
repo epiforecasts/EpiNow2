@@ -11,8 +11,7 @@ create_state_data(params, seeding_time, t, horizon)
 that positions match the stan parameter ids.}
 
 \item{seeding_time, t, horizon}{The seeding time, total modelled time and
-forecast horizon, which set the windows over which a time-varying state
-varies. Unused when no parameter varies over time.}
+forecast horizon, used to set the windows of time-varying states.}
 }
 \value{
 A list with \code{params}, in which each state is replaced by its prior
@@ -20,11 +19,9 @@ and followed by the hyperparameters, and \code{data}, the stan data describing
 the states.
 }
 \description{
-A parameter whose distribution is a \verb{<state_spec>} (see \code{\link[=new_state]{new_state()}})
-varies over time. Its level keeps the prior of the state, and the
-hyperparameters of the state's components become parameters of their own,
-appended after the existing ones: the step standard deviation of a random
-walk (\code{bp_sd}), and the magnitude (\code{alpha}) and lengthscale (\code{rho}) of a
-Gaussian process.
+A parameter with a \verb{<state_spec>} distribution (see \code{\link[=new_state]{new_state()}}) varies
+over time and keeps the prior of the state for its level. The
+hyperparameters of the components are appended as new parameters: \code{bp_sd}
+for a random walk, and \code{alpha} and \code{rho} for a Gaussian process.
 }
 \keyword{internal}

@@ -1,5 +1,4 @@
-# Stan data of a Gaussian process on Rt over the 23 days after seeding,
-# varying over the whole horizon; on first differences it has 22 points
+# Stan data of a GP on Rt over the 23 days after seeding (22 differences)
 create_gp_data <- function(gp = gp_opts(), diff = TRUE, future = "project",
                            name = "R", t = 30) {
   state <- new_state(
