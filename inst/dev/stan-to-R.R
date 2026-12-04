@@ -175,7 +175,7 @@ simulate <- function(data,
     obs_reports <- accumulate_reports(obs_reports, accumulate)
   }
   if (!fixed) {
-    gaussian_process_lp(eta)
+    gaussian_process_lp(eta, alpha, rescaled_rho, L, M, gp_type, nu)
   }
   delays_lp(
     delay_params, delay_params_mean, delay_params_sd, delay_params_groups,
