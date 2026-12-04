@@ -122,9 +122,8 @@ void apply_prior_lp(real value, int dist,
 /**
  * Apply a prior to a sampled parameter
  *
- * Adds the log density of the chosen distribution to the target, without
- * truncation: sampled parameters are declared with their bounds, and with
- * fixed prior parameters the truncation would only add a constant.
+ * The prior is not truncated: the parameter is declared with its bounds, and
+ * with fixed prior parameters the truncation term is constant.
  *
  * @param value Sampled parameter value.
  * @param dist Prior distribution type (0: lognormal, 1: gamma, 2: normal).
@@ -158,26 +157,23 @@ void prior_lp(real value, int dist, real p1, real p2) {
  */
 void params_lp(vector params, array[] int prior_dist,
               vector prior_dist_params) {
-  for (id in 1:num_elements(params)) {
-    prior_lp(
-      params[id], prior_dist[id],
-      prior_dist_params[2 * id - 1], prior_dist_params[2 * id]
-    );
-  }
+  params_lp(
+    params, prior_dist, prior_dist_params,
+    rep_array(0, num_elements(params))
+  );
 }
 
 /**
  * Update log density for parameter priors, skipping initial-value state levels
  *
- * Overload of [params_lp()] that skips the prior for a parameter flagged in
- * `params_skip_state_init_prior`: the level of a state with its prior on the
- * initial value, where that prior applies to the derived initial value
- * instead.
+ * Skips the parameters flagged in `params_skip_state_init_prior`, the levels
+ * of states with their prior on the initial value.
  *
  * @param params Vector of parameter values
  * @param prior_dist Array of prior distribution types
  * @param prior_dist_params Vector of prior distribution parameters
- * @param params_skip_state_init_prior Array, 1 to skip a parameter's prior
+ * @param params_skip_state_init_prior Array, 1 to skip the prior of a
+ *   parameter
  *
  * @ingroup parameter_handlers
  */

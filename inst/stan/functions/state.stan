@@ -1,28 +1,15 @@
 /**
  * Time-varying states
  *
- * A parameter that varies over time is a *state*. Its trajectory is a level
- * (the parameter's own value) plus the sum of one or more stochastic
- * components, each a random walk or an approximate Gaussian process:
+ * A state is a parameter that varies over time, with trajectory
  *
  *   x[i] = inv_link(link(level) - shift + dev_1[i] + dev_2[i] + ...)
  *
- * Components add on the link scale (log for the reproduction number). A
- * component acts either on the level itself (a stationary Gaussian process,
- * which reverts to the level) or on its first differences (a random walk, or
- * a differenced Gaussian process). Components on first differences are
- * centred over the observation window, through the scalar `shift`, so that
- * the level stays identifiable as their mean.
- *
- * A state varies over its free window, the first `n_free` of its `t` time
- * points, and holds its last value over the rest of the forecast horizon.
- * With `future = "project"` the free window is the whole trajectory.
- *
- * A random walk is constant between its knots, so it is kept as its levels
- * (`rw_levels()`) rather than as a deviation at every time point; a Gaussian
- * process is a deviation at every time point (`gp_devs()`). Each state sums
- * its components over runs of time points on which it is constant and applies
- * the inverse link once per run (`get_all_states()`).
+ * Each deviation is a random walk or an approximate Gaussian process, on the
+ * level or on its first differences. `shift` centres the components on first
+ * differences over the observation window to keep the level identifiable. A
+ * state varies over its free window, then holds its last value. It is
+ * computed once per segment (see `data/states.stan`).
  *
  * @ingroup estimates_smoothing
  */
@@ -30,8 +17,8 @@
 /**
  * Number of time points a Gaussian process is evaluated at
  *
- * A differenced Gaussian process models the increments between successive
- * time points, of which there is one fewer than time points.
+ * On first differences it is evaluated at the increments, one fewer than the
+ * time points.
  *
  * @param n_free Window over which the Gaussian process varies
  * @param diff 1 if the Gaussian process acts on first differences, 0 if not
@@ -44,39 +31,38 @@ int gp_noise_points(int n_free, int diff) {
 }
 
 /**
- * Values of a component at the runs of its state
+ * Values of a component at the segments of its state
  *
- * The positions are consecutive for a Gaussian process, and for a random walk
- * whose knots start its state's runs, and are then read as one slice, which
- * is faster than gathering them one by one.
+ * Consecutive positions, as for a Gaussian process, are read as one slice,
+ * which is faster than gathering them.
  *
  * @param values Values of all components
- * @param pos Position in `values` of each component's value at each run,
- *   stacked, in increasing order within each component
- * @param start Number of entries of `pos` before this component's
- * @param n Number of runs of the component's state
- * @return The component's value at each run
+ * @param pos Position in `values` of the value of each component at each
+ *   segment of its state, stacked, increasing by 0 or 1 within each component
+ * @param start Number of entries of `pos` before this component
+ * @param n Number of segments of the state of the component
+ * @return The value of the component at each segment
  *
  * @ingroup estimates_smoothing
  */
 vector run_values(vector values, array[] int pos, int start, int n) {
-  if (pos[start + n] - pos[start + 1] == n - 1) {
-    return segment(values, pos[start + 1], n);
+  int first = pos[start + 1];
+  if (pos[start + n] - first == n - 1) {
+    return segment(values, first, n);
   }
   return values[pos[(start + 1):(start + n)]];
 }
 
 /**
- * Values at each time point from values over runs
+ * Values at each time point from values at segments
  *
- * When each of the first runs is a single time point and the last run holds
- * over the rest, as for a state with a Gaussian process, the last value is
- * repeated, which is faster than gathering every time point.
+ * When every segment but the last is a single time point, as for a state with
+ * a Gaussian process, the result is `x` with its last value repeated.
  *
- * @param x Value at each run
- * @param seg Run of each time point, stacked by state, in increasing order
- *   within each state
- * @param start Number of entries of `seg` before this state's
+ * @param x Value at each segment
+ * @param seg Segment of each time point, stacked by state, in increasing
+ *   order within each state
+ * @param start Number of entries of `seg` before this state
  * @param t Number of time points of the state
  * @return The value at each time point
  *
@@ -93,8 +79,8 @@ vector spread_runs(vector x, array[] int seg, int start, int t) {
 /**
  * Levels of all random walks, stacked
  *
- * A random walk starts at zero and adds one step at each of its knots, so a
- * walk with `n` steps takes `n + 1` levels.
+ * A random walk starts at zero and adds one step at each knot: `n` steps give
+ * `n + 1` levels.
  *
  * @param steps Random walk steps of all components, stacked
  * @param rw_n_steps Number of steps of each random walk
@@ -108,11 +94,12 @@ vector rw_levels(vector steps, array[] int rw_n_steps) {
   int level_pos = 0;
   int step_pos = 0;
   for (p in 1:n_rw) {
-    levels[(level_pos + 1):(level_pos + rw_n_steps[p] + 1)] = append_row(
-      0, cumulative_sum(steps[(step_pos + 1):(step_pos + rw_n_steps[p])])
+    int n = rw_n_steps[p];
+    levels[(level_pos + 1):(level_pos + n + 1)] = append_row(
+      0, cumulative_sum(steps[(step_pos + 1):(step_pos + n)])
     );
-    level_pos += rw_n_steps[p] + 1;
-    step_pos += rw_n_steps[p];
+    level_pos += n + 1;
+    step_pos += n;
   }
   return levels;
 }
@@ -120,10 +107,9 @@ vector rw_levels(vector steps, array[] int rw_n_steps) {
 /**
  * Deviations of all Gaussian process components, stacked
  *
- * Each deviation is its basis times the product of the kernel's spectral
- * density and the basis coefficients. With the bases on the diagonal of one
- * matrix (see `build_gp_basis()`), the deviations of all components are a
- * single product.
+ * The bases sit on the diagonal of one matrix (see `build_gp_basis()`). All
+ * deviations are then one product of that matrix with the spectral densities
+ * times the coefficients.
  *
  * @param eta Basis coefficients of all components, stacked
  * @param alpha Magnitude of each Gaussian process
@@ -147,13 +133,14 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
                array[] int gp_n_coef, array[] int gp_M,
                array[] real gp_boundary_scale, array[] int gp_kernel,
                array[] real gp_nu) {
-  // an empty product still allocates and registers its gradient
-  if (num_elements(gp_n_coef) == 0) {
+  int n_gp = num_elements(gp_n_coef);
+  // an empty matrix product still allocates and registers a gradient
+  if (n_gp == 0) {
     return rep_vector(0, 0);
   }
   vector[sum(gp_n_coef)] spd;
   int pos = 0;
-  for (p in 1:num_elements(gp_n_coef)) {
+  for (p in 1:n_gp) {
     real ls = rescale_gp_lengthscale(
       rho[p], gp_noise_points(gp_n_free[p], gp_diff[p])
     );
@@ -166,53 +153,51 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
 }
 
 /**
- * Centring weight of each run of each state
+ * Centring weight of each segment of each state
  *
- * A component on first differences is centred by subtracting its mean over
- * the first `n_centre` time points of its state. Its value is constant over
- * each run, so that mean is a weighted sum over runs, each weighted by the
- * share of those time points that falls into it.
+ * The weight is the share of the first `n_centre` time points that falls in
+ * the segment, so that the centring mean of a component is a weighted sum of
+ * its values at the segments.
  *
  * @param state_total Trajectory length of each state
  * @param state_n_centre Centring window of each state
- * @param state_seg_n Number of runs of each state
- * @param state_seg Run of each time point, stacked by state
- * @return The weight of each run, stacked by state
+ * @param state_seg_n Number of segments of each state
+ * @param state_seg Segment of each time point, stacked by state
+ * @return The weight of each segment, stacked by state
  *
  * @ingroup estimates_smoothing
  */
 vector centring_weights(array[] int state_total, array[] int state_n_centre,
                         array[] int state_seg_n, array[] int state_seg) {
   vector[sum(state_seg_n)] weight = rep_vector(0, sum(state_seg_n));
-  int pos = 0;
-  int run_pos = 0;
+  int time_pos = 0;
+  int seg_pos = 0;
   for (s in 1:num_elements(state_total)) {
     for (i in 1:state_n_centre[s]) {
-      weight[run_pos + state_seg[pos + i]] += 1.0 / state_n_centre[s];
+      weight[seg_pos + state_seg[time_pos + i]] += 1.0 / state_n_centre[s];
     }
-    pos += state_total[s];
-    run_pos += state_seg_n[s];
+    time_pos += state_total[s];
+    seg_pos += state_seg_n[s];
   }
   return weight;
 }
 
 /**
- * Value of a state at each of its runs
+ * Value of a state at each of its segments
  *
- * Sums the state's components at each run on the link scale, adds
- * `link(level)` less the centring shift of the components that act on first
- * differences, and applies the inverse link.
+ * Sums the components on the link scale, adds `link(level)` less the centring
+ * shift, and applies the inverse link.
  *
  * @param level Level of the state on the natural scale
  * @param link Link of the state (0 = log, 1 = identity)
  * @param comp_values Values of all components (see `get_all_states()`)
- * @param comp_run_value Position in `comp_values` of each component's value at
- *   each run of its state, stacked
- * @param start Number of entries of `comp_run_value` before the state's
- * @param diff For each of the state's components, 1 if it acts on first
+ * @param comp_run_value Position in `comp_values` of the value of each
+ *   component at each segment of its state, stacked
+ * @param start Number of entries of `comp_run_value` before the state
+ * @param diff For each component of the state, 1 if it acts on first
  *   differences
- * @param weight Centring weight of each of the state's runs
- * @return The value of the state at each run
+ * @param weight Centring weight of each segment of the state
+ * @return The value of the state at each segment
  *
  * @ingroup estimates_smoothing
  */
@@ -220,8 +205,8 @@ vector state_at_runs(real level, int link, vector comp_values,
                      array[] int comp_run_value, int start, array[] int diff,
                      vector weight) {
   int n = num_elements(weight);
-  // starting from the first component rather than from zero saves an
-  // autodiff variable per run
+  // initialised with the first component to save an autodiff variable per
+  // segment
   vector[n] x = run_values(comp_values, comp_run_value, start, n);
   real shift = 0;
   if (diff[1] == 1) {
@@ -236,35 +221,30 @@ vector state_at_runs(real level, int link, vector comp_values,
       shift += dot_product(value, weight);
     }
   }
-  x = ((link == 0 ? log(level) : level) - shift) + x;
+  real link_level = link == 0 ? log(level) : level;
+  x = (link_level - shift) + x;
   return link == 0 ? exp(x) : x;
 }
 
 /**
  * Trajectories of all states, stacked
  *
- * Each state is its value at each of its runs (see `state_at_runs()`), spread
- * over its time points. The value of a random walk at a run is its level
- * there; that of a Gaussian process is its deviation, as a state with one has
- * a run at every time point of its free window. Components are stored in
- * order of their states.
- *
- * A direct state is its one component's values as they are (an identity
- * link, a level fixed at zero, nothing to centre and a run per time point),
- * and is copied from them.
+ * Each state is computed at its segments (see `state_at_runs()`) and spread
+ * over its time points. A direct state is copied from its one component.
  *
  * @param state_level Level of each state on the natural scale
  * @param comp_values Values of all components: the levels of all random walks
  *   (see `rw_levels()`) followed by the deviations of all Gaussian processes
  *   (see `gp_devs()`)
- * @param comp_run_value Position in `comp_values` of each component's value at
- *   each run of its state, stacked
+ * @param comp_run_value Position in `comp_values` of the value of each
+ *   component at each segment of its state, stacked
  * @param comp_diff 1 if a component acts on first differences
- * @param run_weight Centring weight of each run (see `centring_weights()`)
+ * @param run_weight Centring weight of each segment (see
+ *   `centring_weights()`)
  * @param state_total Trajectory length of each state
  * @param state_comp_n Number of components of each state
- * @param state_seg_n Number of runs of each state
- * @param state_seg Run of each time point, stacked by state
+ * @param state_seg_n Number of segments of each state
+ * @param state_seg Segment of each time point, stacked by state
  * @param state_link Link of each state (0 = log, 1 = identity)
  * @param state_direct 1 if a state is direct, 0 if not
  * @return The trajectory of each state, stacked
@@ -278,31 +258,33 @@ vector get_all_states(vector state_level, vector comp_values,
                       array[] int state_seg, array[] int state_link,
                       array[] int state_direct) {
   vector[sum(state_total)] states;
-  // entries of each stacked array that belong to earlier states
-  int pos = 0; // of the trajectories and of state_seg
-  int run_pos = 0; // of run_weight
-  int comp_pos = 0; // of comp_diff
-  int value_pos = 0; // of comp_run_value
+  // entries of each stacked array before the current state
+  int time_pos = 0; // trajectories and state_seg
+  int seg_pos = 0; // run_weight
+  int comp_pos = 0; // comp_diff
+  int value_pos = 0; // comp_run_value
   for (s in 1:num_elements(state_total)) {
     int t = state_total[s];
-    int n_runs = state_seg_n[s];
+    int n_seg = state_seg_n[s];
     int n_comp = state_comp_n[s];
     if (state_direct[s] == 1) {
-      states[(pos + 1):(pos + t)] = segment(
+      states[(time_pos + 1):(time_pos + t)] = segment(
         comp_values, comp_run_value[value_pos + 1], t
       );
     } else {
-      vector[n_runs] x = state_at_runs(
+      vector[n_seg] x = state_at_runs(
         state_level[s], state_link[s], comp_values, comp_run_value, value_pos,
         comp_diff[(comp_pos + 1):(comp_pos + n_comp)],
-        run_weight[(run_pos + 1):(run_pos + n_runs)]
+        run_weight[(seg_pos + 1):(seg_pos + n_seg)]
       );
-      states[(pos + 1):(pos + t)] = spread_runs(x, state_seg, pos, t);
+      states[(time_pos + 1):(time_pos + t)] = spread_runs(
+        x, state_seg, time_pos, t
+      );
     }
-    pos += t;
-    run_pos += n_runs;
+    time_pos += t;
+    seg_pos += n_seg;
     comp_pos += n_comp;
-    value_pos += n_comp * n_runs;
+    value_pos += n_comp * n_seg;
   }
   return states;
 }
@@ -312,8 +294,7 @@ vector get_all_states(vector state_level, vector comp_values,
  *
  * @param id Parameter id
  * @param len Length of the trajectory
- * @param level Parameter value, returned as a constant trajectory if no state
- *   is attached to the parameter
+ * @param level Value of every time point if the parameter has no state
  * @param states Stacked state trajectories (see `get_all_states()`)
  * @param state_param_id Parameter id of each state
  * @param state_offset Offset of each state in `states`
@@ -336,7 +317,7 @@ vector state_slice(int id, int len, real level, vector states,
  *
  * @param states Stacked state trajectories (see `get_all_states()`)
  * @param state_offset Offset of each state in `states`
- * @return The first value of each state's trajectory
+ * @return The first value of the trajectory of each state
  *
  * @ingroup estimates_smoothing
  */
@@ -371,8 +352,7 @@ void rw_steps_lp(vector steps, vector rw_sd, array[] int rw_n_steps) {
 /**
  * Number of basis coefficients of each Gaussian process
  *
- * The periodic kernel's basis comes in cosine and sine pairs, so it has twice
- * as many coefficients as basis functions.
+ * The periodic basis has a cosine and a sine per basis function.
  *
  * @param gp_kernel Kernel of each Gaussian process (1 = periodic)
  * @param gp_M Number of basis functions of each Gaussian process
@@ -390,10 +370,10 @@ array[] int gp_coefficients(array[] int gp_kernel, array[] int gp_M) {
 }
 
 /**
- * Offsets of consecutive segments of a stacked vector
+ * Offsets of consecutive blocks of a stacked vector
  *
- * @param sizes Size of each segment
- * @return The number of elements before each segment
+ * @param sizes Size of each block
+ * @return The number of elements before each block
  *
  * @ingroup estimates_smoothing
  */
@@ -409,13 +389,11 @@ array[] int ragged_offsets(array[] int sizes) {
 }
 
 /**
- * Basis of a Gaussian process's deviation
+ * Basis of the deviation of a Gaussian process
  *
- * A Gaussian process on the level gives its deviation at each time point of
- * its free window. One on first differences gives the increments between
- * them, and its deviation is their cumulative sum from zero. That sum is
- * linear in the basis coefficients, so it is taken over the rows of the basis
- * here, once, rather than over the deviation at every evaluation.
+ * On first differences the deviation is the cumulative sum of the increments
+ * from zero. Because the sum is linear in the coefficients, it is applied once
+ * to the rows of the basis.
  *
  * @param n_free Window over which the Gaussian process varies
  * @param diff 1 if the Gaussian process acts on first differences, 0 if not
@@ -446,10 +424,8 @@ matrix gp_dev_basis(int n_free, int diff, int M, real L, int is_periodic,
 /**
  * Basis of all Gaussian processes
  *
- * The basis of each Gaussian process's deviation (see `gp_dev_basis()`) is
- * placed on the diagonal of one matrix, so that their deviations are a
- * single product (see `gp_devs()`). The basis depends only on data, so it is
- * built once.
+ * Places the basis of each Gaussian process (see `gp_dev_basis()`) on the
+ * diagonal of one matrix, so that `gp_devs()` needs a single product.
  *
  * @param gp_n_free Free window of each Gaussian process
  * @param gp_diff 1 if a Gaussian process acts on first differences
@@ -487,12 +463,11 @@ matrix build_gp_basis(array[] int gp_n_free, array[] int gp_diff,
 /**
  * Upper bounds of the estimated parameters, with some state levels unbounded
  *
- * When a state's prior is on its initial value, that prior, including any
- * upper truncation, applies to the initial value rather than to the level,
- * so the level is not bounded above.
+ * When the prior of a state is on its initial value, its upper bound applies
+ * to that value and the level is left unbounded above.
  *
  * @param params_upper Upper bound of each estimated parameter
- * @param state_prior_on 1 if a state's prior is on its initial value
+ * @param state_prior_on 1 if the prior of a state is on its initial value
  * @param state_param_id Parameter id of each state
  * @param params_variable_lookup Position of each parameter among the
  *   estimated parameters (0 if fixed)

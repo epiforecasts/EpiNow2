@@ -17,12 +17,12 @@ test_that("run_values reads consecutive positions as a slice", {
   # two components' positions, stacked: 2 to 4, then 1, 1, 2
   pos <- c(2:4, 1L, 1L, 2L)
   expect_equal(run_values(values, pos, 0L, 3L), c(20, 30, 40))
-  # a random walk level repeated over several runs is gathered
+  # a random walk level repeated over several segments is gathered
   expect_equal(run_values(values, pos, 3L, 3L), c(10, 10, 20))
 })
 
-test_that("spread_runs holds the last run or gathers each time point", {
-  # two states' runs, stacked: one per time point then held, and runs of two
+test_that("spread_runs holds the last segment or gathers each time point", {
+  # segments of two states, stacked: one per time point then held, and pairs
   seg <- c(1:3, 3L, 3L, 1L, 1L, 2L, 2L)
   expect_equal(spread_runs(c(1, 2, 3), seg, 0L, 5L), c(1, 2, 3, 3, 3))
   expect_equal(spread_runs(c(1, 2), seg, 5L, 4L), c(1, 1, 2, 2))
@@ -104,9 +104,10 @@ test_that("gp_devs halves M for the periodic kernel's doubled coefficients", {
   expect_equal(devs, as.vector(expected))
 })
 
-test_that("centring_weights spread the centring window over the runs", {
-  # a random walk with runs of 2, 2 and 3 time points centred over 5 of them,
-  # and a Gaussian process with a run per free time point centred over 3
+test_that("centring_weights spread the centring window over the segments", {
+  # a random walk with segments of 2, 2 and 3 time points centred over 5 of
+  # them, and a Gaussian process with a segment per free time point centred
+  # over 3
   weights <- centring_weights(
     state_total = c(7L, 6L), state_n_centre = c(5L, 3L),
     state_seg_n = c(3L, 4L),
@@ -143,7 +144,7 @@ test_that("get_all_states sums components and centres differenced ones", {
 })
 
 test_that("get_all_states adds random walks that step at different times", {
-  # walk A steps by 0.2 at time 2 and walk B by -0.1 at time 3: three runs
+  # walk A steps by 0.2 at time 2 and walk B by -0.1 at time 3: three segments
   a <- c(0, 0.2, 0.2, 0.2)
   b <- c(0, 0, -0.1, -0.1)
   states <- get_all_states(

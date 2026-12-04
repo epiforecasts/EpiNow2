@@ -9,13 +9,7 @@
  */
 
 /**
- * Calculate the log-probability of the reproduction number (Rt) priors
- *
- * This function adds the log density contribution from the prior on initial
- * infections to the target. Rt itself (including any random walk or Gaussian
- * process on it) is a state, whose deviation and hyperparameter priors are
- * handled where states are assembled (see state.stan); this function is left
- * for the one Rt-specific prior that is not part of that machinery.
+ * Prior on the initial infections of the renewal model
  *
  * @param initial_infections_scale Array of initial infection values
  * @param cases Array of observed case counts

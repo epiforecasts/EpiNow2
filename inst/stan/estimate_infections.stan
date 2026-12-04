@@ -50,9 +50,7 @@ transformed data {
     initial_infections_guess = 0;
   }
 
-  // time-varying states (see functions/state.stan): where each state sits in
-  // the stacked trajectories, the centring weight of each of its runs, and
-  // the Gaussian process bases, which depend on data only
+  // time-varying states: offsets, centring weights and Gaussian process bases
   array[n_states] int state_offset = ragged_offsets(state_total);
   vector[sum(state_seg_n)] state_run_weight = centring_weights(
     state_total, state_n_centre, state_seg_n, state_seg
@@ -77,8 +75,7 @@ parameters {
   // normalised within each ragged segment to give a Dirichlet draw
   vector<lower = 0>[delay_np_est_length] delay_np_est_raw;
   simplex[week_effect] day_of_week_simplex; // day of week reporting effect
-  // time-varying states, stacked across components; their hyperparameters
-  // (step sd, GP magnitude and lengthscale) are part of `params`
+  // state components, stacked; their hyperparameters are in `params`
   vector[n_rw_knots] state_rw_steps; // random walk steps
   vector[sum(gp_n_coef)] state_gp_eta; // GP basis coefficients
 }
@@ -103,25 +100,25 @@ transformed parameters {
 
   // time-varying states: Rt, or the scaling of the shifted reported cases
   profile("states") {
+    vector[n_states] state_level = get_params(
+      state_param_id, params_fixed_lookup, params_variable_lookup,
+      params_value, params
+    );
+    vector[n_gp_components] gp_alpha = get_params(
+      gp_alpha_id, params_fixed_lookup, params_variable_lookup, params_value,
+      params
+    );
+    vector[n_gp_components] gp_rho = get_params(
+      gp_rho_id, params_fixed_lookup, params_variable_lookup, params_value,
+      params
+    );
     vector[sum(state_total)] states = get_all_states(
-      get_params(
-        state_param_id, params_fixed_lookup, params_variable_lookup,
-        params_value, params
-      ),
+      state_level,
       append_row(
         rw_levels(state_rw_steps, rw_knots_n),
         gp_devs(
-          state_gp_eta,
-          get_params(
-            gp_alpha_id, params_fixed_lookup, params_variable_lookup,
-            params_value, params
-          ),
-          get_params(
-            gp_rho_id, params_fixed_lookup, params_variable_lookup,
-            params_value, params
-          ),
-          gp_basis, gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale,
-          gp_kernel, gp_nu
+          state_gp_eta, gp_alpha, gp_rho, gp_basis, gp_n_free, gp_diff,
+          gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
         )
       ),
       comp_run_value, comp_diff, state_run_weight, state_total, state_comp_n,
@@ -139,8 +136,7 @@ transformed parameters {
         states, state_param_id, state_offset
       );
     } else {
-      // the log scaling of the shifted cases; without a state they are not
-      // scaled
+      // log scaling of the shifted cases, zero without a state
       noise = state_slice(
         param_id_I, t, 0, states, state_param_id, state_offset
       );

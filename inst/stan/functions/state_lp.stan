@@ -1,15 +1,14 @@
 /**
  * Priors on the initial values of states
  *
- * When a state's prior is on its initial value, the prior of its level is
- * applied to the first value of its trajectory instead (`params_lp()` skips
- * it, see `params_skip_state_init_prior`). With a log link the initial value
- * is the level times a factor that does not depend on the level, and the
- * Jacobian of that change of variables is `log(init) - log(level)`.
+ * For each state with its prior on the initial value, applies the prior of the
+ * level to the initial value. With a log link the initial value is the level
+ * times a factor independent of the level. The log Jacobian of this change of
+ * variables is `log(init) - log(level)`.
  *
  * @param state_init Initial value of each state
  * @param state_level Level of each state on the natural scale
- * @param state_prior_on 1 if a state's prior is on its initial value
+ * @param state_prior_on 1 if the prior of a state is on its initial value
  * @param state_param_id Parameter id of each state
  * @param state_link Link of each state (0 = log, 1 = identity)
  * @param params_variable_lookup Position of each parameter among the

@@ -1,10 +1,9 @@
-// Gaussian process components (approximate Hilbert space Gaussian processes,
-// see functions/gaussian_process.stan), each with a basis sized to its own
-// free window
+// Gaussian process components (Hilbert space approximation), each with a
+// basis over its own free window
 int<lower = 0> n_gp_components;
 array[n_gp_components] int<lower = 1> gp_alpha_id; // parameter id of magnitude
 array[n_gp_components] int<lower = 1> gp_rho_id; // parameter id of lengthscale
-array[n_gp_components] int<lower = 1> gp_n_free; // free window
+array[n_gp_components] int<lower = 1> gp_n_free; // time points it varies over
 // 1 if the Gaussian process acts on first differences, 0 if on the level
 array[n_gp_components] int<lower = 0, upper = 1> gp_diff;
 array[n_gp_components] int<lower = 1> gp_M; // number of basis functions
