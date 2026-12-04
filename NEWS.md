@@ -2,6 +2,7 @@
 
 ## New features
 
+- `obs_opts()` gains a `type` argument ("incidence" or "prevalence") describing how observations relate to latent infections. `estimate_infections()` can now fit prevalence-type data directly, convolving latent infections with a kernel for the time each infection stays in the observed state, instead of the density of the reporting delay. Without a `duration`, that kernel is the survival function of the reporting delay (e.g. current infections, entered at infection). `obs_opts()` also gains a `duration` argument, a `<dist_spec>` for the time spent in the state once entered; with it set, the kernel becomes the density of the reporting delay convolved with the complement of the CDF of `duration`, suiting a state entered only after the delay and left later, such as hospital bed occupancy (`delays` describing the delay to admission and `duration` the length of stay). Fitting prevalence-type data requires a generative (`rt`) model: combining `type = "prevalence"` with deconvolution (`rt = NULL`) errors because deconvolution assumes incidence-type observations. Infections are seeded over the support of the observation kernel.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes
@@ -28,6 +29,8 @@
 - Adapted the internal nonparametric-delay handling to `distspec`'s revised representation of estimated (Dirichlet-backed) distributions, which now hold their Dirichlet prior in `$pmf` rather than a separate `$estimated`/`$alpha` and a cached mean PMF. Behaviour for estimated nonparametric delays is unchanged.
 - `gt_opts()`, `delay_opts()` and `trunc_opts()` gain a `default_cdf_max` argument: the CDF level to keep an unconstrained fixed distribution up to (default `0.999`, where `1` leaves it unbounded), following `distspec`'s `cdf_max` (EpiNow2 now requires `distspec` >= 0.2.0). The default can be set globally with `options(EpiNow2.cdf_max = ...)`. The previous `default_cdf_cutoff` argument (the tail probability to drop) is deprecated; a value `x` is equivalent to `default_cdf_max = 1 - x`.
 - Increased the default number of warmup iterations in `stan_sampling_opts()` from 250 to 500 to reduce intermittent non-convergence of individual chains.
+- Overriding the low-level secondary model parameters (`cumulative`, `historic`, `primary_hist_additive`, `current`, `primary_current_additive`) in `secondary_opts()` via `...` is deprecated, as there is no known use case for combinations other than those already set by `type`.
+- `estimate_secondary()` and `simulate_secondary()` now warn when `obs_opts(type = "prevalence")` is passed, as it has no effect there; use the `type` argument of `secondary_opts()` instead.
 - Added tests for input checks, helpers and plot methods of `estimate_secondary()`, `estimate_dist()`, `simulate_infections()`, `forecast_infections()` and the data preprocessing functions.
 - Added tests for backend dispatch, logging set up and the `as_forecast_sample()` methods that use mocks rather than model fits, and installed scoringutils in the coverage workflow.
 - Added unit tests for the option constructors, delay checks and utility helpers.
