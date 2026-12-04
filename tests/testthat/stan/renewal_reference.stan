@@ -10,7 +10,6 @@ vector renewal_infections_stan(vector seed, vector R, vector gt_rev_pmf,
   int uot = num_elements(seed);
   int ot = num_elements(R);
   int t = ot + uot;
-  real exp_adj_Rt;
   vector[t] infections = rep_vector(0, t);
   vector[ot] cum_infections;
   vector[ot] infectiousness;
@@ -22,8 +21,7 @@ vector renewal_infections_stan(vector seed, vector R, vector gt_rev_pmf,
     infectiousness[s] = update_infectiousness(infections, gt_rev_pmf, uot, s);
     if ((use_pop == 1 && s > nht) || use_pop == 2) {
       real susceptible = fmax(pop_floor, pop - cum_infections[s]);
-      exp_adj_Rt = exp(-R[s] * infectiousness[s] / susceptible);
-      infections[s + uot] = susceptible * fmax(0, 1 - exp_adj_Rt);
+      infections[s + uot] = susceptible * fmax(0, -expm1(-R[s] * infectiousness[s] / susceptible));
     } else {
       infections[s + uot] = R[s] * infectiousness[s];
     }

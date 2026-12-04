@@ -72,7 +72,9 @@ create_shifted_cases <- function(data, shift,
   ## turn initial NAs into zeroes
   shifted_reported_cases[cumsum(!is.na(confirm)) == 0L, confirm := 0.0]
   ## pad with additional zeroes
-  shifted_reported_cases <- pad_reported_cases(data, smoothing_window, 0.0)
+  shifted_reported_cases <- pad_reported_cases(
+    shifted_reported_cases, smoothing_window, 0.0
+  )
 
   if ("accumulate" %in% colnames(data)) {
     shifted_reported_cases[

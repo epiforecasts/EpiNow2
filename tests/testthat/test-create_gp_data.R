@@ -200,6 +200,18 @@ test_that("check_gp_fit checks the lengthscale column of the params samples", {
   expect_warning(check_gp_fit(list(), stan_data), "shorter")
 })
 
+test_that("check_gp_fit does not use deprecated functions", {
+  stan_data <- create_gp_data(gp_opts(), default_data)
+  stan_data$param_id_rho <- 1
+  stan_data$params_variable_lookup <- 1
+  local_mocked_bindings(
+    extract_stan_samples = function(...) list(params = matrix(5, 10, 1)),
+    check_gp_lengthscale = function(...) NULL
+  )
+  withr::local_options(lifecycle_verbosity = "error")
+  expect_no_error(check_gp_fit(list(), stan_data))
+})
+
 test_that("check_gp_fit is silent when the lengthscale is fixed", {
   stan_data <- create_gp_data(gp_opts(), default_data)
   stan_data$param_id_rho <- 1
