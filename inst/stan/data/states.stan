@@ -25,5 +25,5 @@ array[n_components] int<lower = 0, upper = 1> comp_type; // 0 = RW, 1 = GP
 array[n_components] int<lower = 0, upper = 1> comp_diff;
 // position of the value of each component at each segment of its state in the
 // random walk levels followed by the Gaussian process deviations
-int<lower = 0> n_comp_runs;
-array[n_comp_runs] int<lower = 1> comp_run_value;
+int<lower = 0> n_comp_segs;
+array[n_comp_segs] int<lower = 1> comp_seg_value;

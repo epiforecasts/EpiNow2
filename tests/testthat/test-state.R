@@ -54,7 +54,7 @@ test_that("create_stan_params emits random walk state data", {
   expect_identical(out$rw_knots, array(c(5L, 15L)))
   # the state is constant from each knot: one segment per walk level
   expect_identical(out$state_seg_n, array(3L))
-  expect_identical(out$comp_run_value, array(1:3))
+  expect_identical(out$comp_seg_value, array(1:3))
   # the step sd is a parameter of its own, after the level
   expect_identical(out$rw_sd_id, array(2L))
   expect_identical(out$param_id_bp_sd, 2L)
@@ -114,7 +114,7 @@ test_that("create_stan_params emits a composed GP and random walk state", {
   expect_identical(out$comp_diff, array(c(1L, 1L)))
   # a segment at every time point; GP values follow the three walk levels
   expect_identical(
-    out$comp_run_value,
+    out$comp_seg_value,
     array(c(3L + 1:30, 1L + findInterval(1:30, c(7L, 14L))))
   )
   expect_identical(out$state_prior_on, array(1L))
@@ -194,12 +194,12 @@ test_that("create_stan_params is a no-op without states", {
   expect_identical(out$trajectory_param_id, array(1L))
 })
 
-test_that("state_runs splits a state into runs on which it is constant", {
+test_that("state_segments splits a state where it is constant", {
   span <- list(total = 8L, n_free = 6L, n_centre = 6L)
-  rw_only <- state_runs(list(rw_component(c(3L, 5L, 7L))), span)
+  rw_only <- state_segments(list(rw_component(c(3L, 5L, 7L))), span)
   expect_identical(rw_only$start, c(1L, 3L, 5L))
   expect_identical(rw_only$seg, c(1L, 1L, 2L, 2L, 3L, 3L, 3L, 3L))
-  with_gp <- state_runs(
+  with_gp <- state_segments(
     list(gp_component(gp_opts(), diff = FALSE), rw_component(3L)), span
   )
   expect_identical(with_gp$start, 1:6)
@@ -214,7 +214,7 @@ test_that("random walk levels match the breakpoint index of rw = 7", {
   ))
   # level index floor(i / rw) + 1 at each observed day
   expect_identical(
-    as.integer(out$comp_run_value[out$state_seg[1:30]]),
+    as.integer(out$comp_seg_value[out$state_seg[1:30]]),
     as.integer(floor(seq_len(30) / 7) + 1)
   )
 })
@@ -229,7 +229,7 @@ test_that("random walk levels point into the stacked levels of all walks", {
   # segments start at 1 and at every knot; levels 4 and 5 are the second walk
   expect_identical(out$state_seg_n, array(4L))
   expect_identical(
-    out$comp_run_value, array(c(1L, 2L, 2L, 3L, 4L, 4L, 5L, 5L))
+    out$comp_seg_value, array(c(1L, 2L, 2L, 3L, 4L, 4L, 5L, 5L))
   )
 })
 

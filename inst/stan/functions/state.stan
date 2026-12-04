@@ -45,7 +45,7 @@ int gp_noise_points(int n_free, int diff) {
  *
  * @ingroup estimates_smoothing
  */
-vector run_values(vector values, array[] int pos, int start, int n) {
+vector seg_values(vector values, array[] int pos, int start, int n) {
   int first = pos[start + 1];
   if (pos[start + n] - first == n - 1) {
     return segment(values, first, n);
@@ -68,7 +68,7 @@ vector run_values(vector values, array[] int pos, int start, int n) {
  *
  * @ingroup estimates_smoothing
  */
-vector spread_runs(vector x, array[] int seg, int start, int t) {
+vector spread_segs(vector x, array[] int seg, int start, int t) {
   int n = num_elements(x);
   if (seg[start + n] == n) {
     return append_row(x, rep_vector(x[n], t - n));
@@ -191,9 +191,9 @@ vector centring_weights(array[] int state_total, array[] int state_n_centre,
  * @param level Level of the state on the natural scale
  * @param link Link of the state (0 = log, 1 = identity)
  * @param comp_values Values of all components (see `get_all_states()`)
- * @param comp_run_value Position in `comp_values` of the value of each
+ * @param comp_seg_value Position in `comp_values` of the value of each
  *   component at each segment of its state, stacked
- * @param start Number of entries of `comp_run_value` before the state
+ * @param start Number of entries of `comp_seg_value` before the state
  * @param diff For each component of the state, 1 if it acts on first
  *   differences
  * @param weight Centring weight of each segment of the state
@@ -201,20 +201,20 @@ vector centring_weights(array[] int state_total, array[] int state_n_centre,
  *
  * @ingroup estimates_smoothing
  */
-vector state_at_runs(real level, int link, vector comp_values,
-                     array[] int comp_run_value, int start, array[] int diff,
+vector state_at_segs(real level, int link, vector comp_values,
+                     array[] int comp_seg_value, int start, array[] int diff,
                      vector weight) {
   int n = num_elements(weight);
   // initialised with the first component to save an autodiff variable per
   // segment
-  vector[n] x = run_values(comp_values, comp_run_value, start, n);
+  vector[n] x = seg_values(comp_values, comp_seg_value, start, n);
   real shift = 0;
   if (diff[1] == 1) {
     shift = dot_product(x, weight);
   }
   for (k in 2:num_elements(diff)) {
-    vector[n] value = run_values(
-      comp_values, comp_run_value, start + (k - 1) * n, n
+    vector[n] value = seg_values(
+      comp_values, comp_seg_value, start + (k - 1) * n, n
     );
     x += value;
     if (diff[k] == 1) {
@@ -229,17 +229,17 @@ vector state_at_runs(real level, int link, vector comp_values,
 /**
  * Trajectories of all states, stacked
  *
- * Each state is computed at its segments (see `state_at_runs()`) and spread
+ * Each state is computed at its segments (see `state_at_segs()`) and spread
  * over its time points. A direct state is copied from its one component.
  *
  * @param state_level Level of each state on the natural scale
  * @param comp_values Values of all components: the levels of all random walks
  *   (see `rw_levels()`) followed by the deviations of all Gaussian processes
  *   (see `gp_devs()`)
- * @param comp_run_value Position in `comp_values` of the value of each
+ * @param comp_seg_value Position in `comp_values` of the value of each
  *   component at each segment of its state, stacked
  * @param comp_diff 1 if a component acts on first differences
- * @param run_weight Centring weight of each segment (see
+ * @param seg_weight Centring weight of each segment (see
  *   `centring_weights()`)
  * @param state_total Trajectory length of each state
  * @param state_comp_n Number of components of each state
@@ -252,32 +252,32 @@ vector state_at_runs(real level, int link, vector comp_values,
  * @ingroup estimates_smoothing
  */
 vector get_all_states(vector state_level, vector comp_values,
-                      array[] int comp_run_value, array[] int comp_diff,
-                      vector run_weight, array[] int state_total,
+                      array[] int comp_seg_value, array[] int comp_diff,
+                      vector seg_weight, array[] int state_total,
                       array[] int state_comp_n, array[] int state_seg_n,
                       array[] int state_seg, array[] int state_link,
                       array[] int state_direct) {
   vector[sum(state_total)] states;
   // entries of each stacked array before the current state
   int time_pos = 0; // trajectories and state_seg
-  int seg_pos = 0; // run_weight
+  int seg_pos = 0; // seg_weight
   int comp_pos = 0; // comp_diff
-  int value_pos = 0; // comp_run_value
+  int value_pos = 0; // comp_seg_value
   for (s in 1:num_elements(state_total)) {
     int t = state_total[s];
     int n_seg = state_seg_n[s];
     int n_comp = state_comp_n[s];
     if (state_direct[s] == 1) {
       states[(time_pos + 1):(time_pos + t)] = segment(
-        comp_values, comp_run_value[value_pos + 1], t
+        comp_values, comp_seg_value[value_pos + 1], t
       );
     } else {
-      vector[n_seg] x = state_at_runs(
-        state_level[s], state_link[s], comp_values, comp_run_value, value_pos,
+      vector[n_seg] x = state_at_segs(
+        state_level[s], state_link[s], comp_values, comp_seg_value, value_pos,
         comp_diff[(comp_pos + 1):(comp_pos + n_comp)],
-        run_weight[(seg_pos + 1):(seg_pos + n_seg)]
+        seg_weight[(seg_pos + 1):(seg_pos + n_seg)]
       );
-      states[(time_pos + 1):(time_pos + t)] = spread_runs(
+      states[(time_pos + 1):(time_pos + t)] = spread_segs(
         x, state_seg, time_pos, t
       );
     }

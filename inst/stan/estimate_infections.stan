@@ -52,7 +52,7 @@ transformed data {
 
   // time-varying states: offsets, centring weights and Gaussian process bases
   array[n_states] int state_offset = ragged_offsets(state_total);
-  vector[sum(state_seg_n)] state_run_weight = centring_weights(
+  vector[sum(state_seg_n)] state_seg_weight = centring_weights(
     state_total, state_n_centre, state_seg_n, state_seg
   );
   array[n_gp_components] int gp_n_coef = gp_coefficients(gp_kernel, gp_M);
@@ -121,7 +121,7 @@ transformed parameters {
           gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
         )
       ),
-      comp_run_value, comp_diff, state_run_weight, state_total, state_comp_n,
+      comp_seg_value, comp_diff, state_seg_weight, state_total, state_comp_n,
       state_seg_n, state_seg, state_link, state_direct
     );
     state_init = state_initial_values(states, state_offset);

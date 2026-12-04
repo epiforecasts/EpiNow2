@@ -1152,15 +1152,15 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     n_components = 0L, comp_type = integer(0), comp_diff = integer(0),
     n_rw_components = 0L, rw_sd_id = integer(0),
     n_rw_knots = 0L, rw_knots_n = integer(0), rw_knots = integer(0),
-    n_comp_runs = 0L, comp_run_value = integer(0),
+    n_comp_segs = 0L, comp_seg_value = integer(0),
     n_gp_components = 0L, gp_alpha_id = integer(0), gp_rho_id = integer(0),
     gp_n_free = integer(0), gp_diff = integer(0), gp_M = integer(0),
     gp_boundary_scale = numeric(0), gp_kernel = integer(0),
     gp_nu = numeric(0), gp_w0 = numeric(0)
   )
   hyper_params <- list()
-  ## flags entries of comp_run_value that index Gaussian process values
-  run_is_gp <- logical(0)
+  ## flags entries of comp_seg_value that index Gaussian process values
+  seg_is_gp <- logical(0)
   for (i in seq_along(params)) {
     state <- params[[i]]$dist
     if (!is_state_spec(state)) {
@@ -1204,9 +1204,9 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     out$state_n_free <- c(out$state_n_free, span$n_free)
     out$state_n_centre <- c(out$state_n_centre, span$n_centre)
     out$state_comp_n <- c(out$state_comp_n, length(state$components))
-    runs <- state_runs(state$components, span)
-    out$state_seg_n <- c(out$state_seg_n, length(runs$start))
-    out$state_seg <- c(out$state_seg, runs$seg)
+    segs <- state_segments(state$components, span)
+    out$state_seg_n <- c(out$state_seg_n, length(segs$start))
+    out$state_seg <- c(out$state_seg, segs$seg)
 
     for (comp in state$components) {
       first_id <- length(params) + length(hyper_params) + 1L
@@ -1222,7 +1222,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
         out$rw_knots_n <- c(out$rw_knots_n, length(kept_knots))
         out$rw_knots <- c(out$rw_knots, kept_knots)
         ## walk level at the start of each segment
-        run_value <- level_offset + 1L + findInterval(runs$start, kept_knots)
+        seg_value <- level_offset + 1L + findInterval(segs$start, kept_knots)
         hyper_params <- c(
           hyper_params, list(make_param("bp_sd", comp$sd, lower_bound = 0))
         )
@@ -1239,7 +1239,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
         }
         basis <- gp_basis_settings(gp, n_points, gp_type)
         ## with a Gaussian process every free time point is a segment
-        run_value <- sum(out$gp_n_free) + runs$start
+        seg_value <- sum(out$gp_n_free) + segs$start
         out$n_gp_components <- out$n_gp_components + 1L
         out$comp_type <- c(out$comp_type, 1L)
         out$gp_alpha_id <- c(out$gp_alpha_id, first_id)
@@ -1256,15 +1256,15 @@ create_state_data <- function(params, seeding_time, t, horizon) {
           make_param("rho", gp$ls, lower_bound = 0)
         ))
       }
-      out$comp_run_value <- c(out$comp_run_value, run_value)
-      run_is_gp <- c(run_is_gp, rep(comp$type == "gp", length(run_value)))
+      out$comp_seg_value <- c(out$comp_seg_value, seg_value)
+      seg_is_gp <- c(seg_is_gp, rep(comp$type == "gp", length(seg_value)))
     }
   }
   out$n_rw_knots <- length(out$rw_knots)
   ## Gaussian process values are stored after all random walk levels
   n_rw_levels <- out$n_rw_knots + out$n_rw_components
-  out$comp_run_value <- out$comp_run_value + n_rw_levels * run_is_gp
-  out$n_comp_runs <- length(out$comp_run_value)
+  out$comp_seg_value <- out$comp_seg_value + n_rw_levels * seg_is_gp
+  out$n_comp_segs <- length(out$comp_seg_value)
   ## stan expects arrays even of length one
   counts <- startsWith(names(out), "n_")
   out[!counts] <- lapply(out[!counts], array)
@@ -1329,17 +1329,17 @@ state_window <- function(future, spans_seeding, seeding_time, t, horizon) {
 #' @return A list with `start`, the first time point of each segment, and
 #'   `seg`, the segment of each time point of the trajectory.
 #' @keywords internal
-state_runs <- function(components, span) {
+state_segments <- function(components, span) {
   types <- vapply(components, function(comp) comp$type, character(1))
-  run_start <- if (any(types == "gp")) {
+  seg_start <- if (any(types == "gp")) {
     seq_len(span$n_free)
   } else {
     all_knots <- unlist(lapply(components, function(comp) comp$knots))
     sort(unique(c(1L, all_knots[all_knots <= span$n_free])))
   }
   list(
-    start = as.integer(run_start),
-    seg = findInterval(seq_len(span$total), run_start)
+    start = as.integer(seg_start),
+    seg = findInterval(seq_len(span$total), seg_start)
   )
 }
 
