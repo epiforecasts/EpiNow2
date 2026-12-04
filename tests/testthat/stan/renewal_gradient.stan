@@ -4,7 +4,7 @@
 functions {
 #include functions/rt.stan
 #include functions/infections.stan
-#include reference/renewal.stan
+#include renewal_infections_stan.stan
 
   // ctrl holds use_pop, nht and use_cpp.
   vector ren(vector seed, vector R, vector gt, real pop, data real pop_floor,

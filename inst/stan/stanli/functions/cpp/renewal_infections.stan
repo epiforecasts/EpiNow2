@@ -1,10 +1,30 @@
-// stanli cannot use the C++ header, so it finds this definition before
-// the declaration in functions/cpp/renewal_infections.stan.
-#include reference/renewal.stan
+// Pure Stan definition for stanli, which cannot use the C++ header.
 
 vector renewal_infections(vector seed, vector R, vector gt_rev_pmf, real pop,
                           int use_pop, data real pop_floor, int nht) {
-  return renewal_infections_stan(
-    seed, R, gt_rev_pmf, pop, use_pop, pop_floor, nht
-  );
+  int uot = num_elements(seed);
+  int ot = num_elements(R);
+  int t = ot + uot;
+  real exp_adj_Rt;
+  vector[t] infections = rep_vector(0, t);
+  vector[ot] cum_infections;
+  vector[ot] infectiousness;
+  infections[1:uot] = seed;
+  if (use_pop) {
+    cum_infections[1] = sum(infections[1:uot]);
+  }
+  for (s in 1:ot) {
+    infectiousness[s] = update_infectiousness(infections, gt_rev_pmf, uot, s);
+    if ((use_pop == 1 && s > nht) || use_pop == 2) {
+      real susceptible = fmax(pop_floor, pop - cum_infections[s]);
+      exp_adj_Rt = exp(-R[s] * infectiousness[s] / susceptible);
+      infections[s + uot] = susceptible * fmax(0, 1 - exp_adj_Rt);
+    } else {
+      infections[s + uot] = R[s] * infectiousness[s];
+    }
+    if (use_pop && s < ot) {
+      cum_infections[s + 1] = cum_infections[s] + infections[s + uot];
+    }
+  }
+  return(infections);
 }
