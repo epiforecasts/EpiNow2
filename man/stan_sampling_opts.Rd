@@ -46,11 +46,13 @@ parallel using \code{future}. This allows users to have chains fail gracefully
 (i.e when combined with \code{max_execution_time}). Should be combined with a
 call to \code{\link[future:plan]{future::plan()}}.}
 
-\item{max_execution_time}{Numeric, defaults to Inf (seconds). If set wil
-kill off processing of each chain if not finished within the specified
-timeout. When more than 2 chains finish successfully estimates will still be
-returned. If less than 2 chains return within the allowed time then
-estimation will fail with an informative error.}
+\item{max_execution_time}{Numeric, defaults to Inf (seconds). If set,
+processing is killed off if not finished within the specified timeout. With
+\code{future = TRUE} the limit applies to each chain separately, and when at
+least 2 chains finish successfully estimates will still be returned. If
+fewer than 2 chains return within the allowed time then estimation will fail
+with an informative error. Without \code{future} the limit applies to all chains
+together, and estimation fails if they have not all finished within it.}
 
 \item{backend}{Character string indicating the backend to use for fitting
 stan models. Supported arguments are "rstan" (default) or "cmdstanr".}

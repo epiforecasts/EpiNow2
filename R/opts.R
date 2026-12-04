@@ -726,11 +726,13 @@ obs_opts <- function(family = c("negbin", "poisson"),
 #' (i.e when combined with `max_execution_time`). Should be combined with a
 #' call to [future::plan()].
 #'
-#' @param max_execution_time Numeric, defaults to Inf (seconds). If set wil
-#' kill off processing of each chain if not finished within the specified
-#' timeout. When more than 2 chains finish successfully estimates will still be
-#' returned. If less than 2 chains return within the allowed time then
-#' estimation will fail with an informative error.
+#' @param max_execution_time Numeric, defaults to Inf (seconds). If set,
+#' processing is killed off if not finished within the specified timeout. With
+#' `future = TRUE` the limit applies to each chain separately, and when at
+#' least 2 chains finish successfully estimates will still be returned. If
+#' fewer than 2 chains return within the allowed time then estimation will fail
+#' with an informative error. Without `future` the limit applies to all chains
+#' together, and estimation fails if they have not all finished within it.
 #'
 #' @inheritParams stan_opts
 #'
