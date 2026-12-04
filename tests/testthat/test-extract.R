@@ -58,3 +58,26 @@ test_that("extract_inits keeps excluded values from the current inits", {
   expect_equal(init$params, c(99, 99))
   expect_false(isTRUE(all.equal(init$noise, 1)))
 })
+
+test_that("extract_parameters leaves out parameters reported as trajectories", {
+  args <- list(
+    param_id_R = 1L, param_id_fraction_observed = 2L,
+    params_variable_lookup = array(1:2), trajectory_param_id = array(1L)
+  )
+  samples <- list(params = matrix(seq_len(8), ncol = 2))
+  out <- extract_parameters(samples, args)
+  expect_identical(unique(out$variable), "fraction_observed")
+  expect_identical(out$value, as.integer(5:8))
+  expect_identical(trajectory_param_names(args), "R")
+})
+
+test_that("create_stan_params records trajectory parameters", {
+  params <- list(
+    make_param("R", LogNormal(1, 1), lower_bound = 0, trajectory = TRUE),
+    make_param("I", NULL, trajectory = TRUE),
+    make_param("fraction_observed", Normal(0.5, 0.1), lower_bound = 0)
+  )
+  out <- create_stan_params(params)
+  expect_identical(out$trajectory_param_id, array(1L))
+  expect_identical(trajectory_param_names(out), "R")
+})

@@ -148,28 +148,6 @@ matrix PHI_periodic(int N, int M, real w0, vector x) {
 }
 
 /**
-  * Setup Gaussian process noise dimensions
-  *
-  * @param ot_h Observation time horizon
-  * @param t Total time points
-  * @param horizon Forecast horizon
-  * @param estimate_r Indicator if estimating r
-  * @param stationary Indicator if stationary
-  * @param future_fixed Indicator if future is fixed
-  * @param fixed_from Fixed point from
-  * @return Number of noise terms
-  *
-  * @ingroup estimates_smoothing
-  */
-int setup_noise(int ot_h, int t, int horizon, int estimate_r,
-                int stationary, int future_fixed, int fixed_from) {
-  int noise_time = estimate_r > 0 ? (stationary > 0 ? ot_h : ot_h - 1) : t;
-  int noise_terms =
-    future_fixed > 0 ? (noise_time - horizon + fixed_from) : noise_time;
-  return noise_terms;
-}
-
-/**
   * Setup approximate Gaussian process
   *
   * @param M Number of basis functions
@@ -208,39 +186,36 @@ real rescale_gp_lengthscale(real rho, int dimension) {
 }
 
 /**
-  * Update Gaussian process using spectral densities
+  * Spectral density of a Gaussian process kernel at the basis functions
   *
-  * @param PHI Basis functions matrix
+  * The approximate Gaussian process is its basis times the product of this
+  * density and the basis coefficients.
+  *
   * @param M Number of basis functions
   * @param L Length of the interval
   * @param alpha Scaling parameter
   * @param rho Length scale parameter
-  * @param eta Vector of noise terms
   * @param type Type of kernel (0: SE, 1: Periodic, 2: Matern)
   * @param nu Smoothness parameter for Matern kernel
-  * @return A vector of updated noise terms
+  * @return The spectral density at each basis function
+  *
+  * @ingroup estimates_smoothing
   */
-vector update_gp(matrix PHI, int M, real L, real alpha,
-                 real rho, vector eta, int type, real nu) {
-  vector[type == 1 ? 2 * M : M] diagSPD;    // spectral density
-
-  // GP in noise - spectral densities
-  if (type == 0) {
-    diagSPD = diagSPD_EQ(alpha, rho, L, M);
-  } else if (type == 1) {
-    diagSPD = diagSPD_Periodic(alpha, rho, M);
+vector gp_spectral_density(int M, real L, real alpha, real rho, int type,
+                           real nu) {
+  if (type == 1) {
+    return diagSPD_Periodic(alpha, rho, M);
   } else if (type == 2) {
     if (nu == 0.5) {
-      diagSPD = diagSPD_Matern12(alpha, rho, L, M);
+      return diagSPD_Matern12(alpha, rho, L, M);
     } else if (nu == 1.5) {
-      diagSPD = diagSPD_Matern32(alpha, rho, L, M);
+      return diagSPD_Matern32(alpha, rho, L, M);
     } else if (nu == 2.5) {
-      diagSPD = diagSPD_Matern52(alpha, rho, L, M);
-    } else {
-      reject("nu must be one of 0.5, 1.5, or 2.5; found nu=", nu);
+      return diagSPD_Matern52(alpha, rho, L, M);
     }
+    reject("nu must be one of 0.5, 1.5, or 2.5; found nu=", nu);
   }
-  return PHI * (diagSPD .* eta);
+  return diagSPD_EQ(alpha, rho, L, M);
 }
 
 /**

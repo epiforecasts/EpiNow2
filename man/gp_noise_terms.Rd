@@ -4,17 +4,18 @@
 \alias{gp_noise_terms}
 \title{Number of time points modelled by the Gaussian process}
 \usage{
-gp_noise_terms(data)
+gp_noise_terms(stan_data)
 }
 \arguments{
-\item{data}{A list containing the following numeric values:
-\code{t}, \code{seeding_time}, \code{horizon}, \code{future_fixed}, \code{fixed_from},
-\code{stationary} and \code{estimate_r}.}
+\item{stan_data}{A list of Stan data as returned by \code{\link[=create_stan_data]{create_stan_data()}},
+with one Gaussian process.}
 }
 \value{
-An integer giving the length of the Gaussian process.
+An integer giving the number of time points.
 }
 \description{
-Mirrors \code{setup_noise()} in the Stan model.
+Mirrors \code{gp_noise_points()} in the Stan model: a differenced Gaussian
+process models the increments between successive time points, of which
+there is one fewer than time points.
 }
 \keyword{internal}
