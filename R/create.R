@@ -1142,133 +1142,221 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
 #'   the states.
 #' @keywords internal
 create_state_data <- function(params, seeding_time, t, horizon) {
-  out <- list(
-    n_states = 0L, state_param_id = integer(0), state_link = integer(0),
-    state_prior_on = integer(0), state_direct = integer(0),
-    state_total = integer(0),
-    state_n_free = integer(0), state_n_centre = integer(0),
-    state_comp_n = integer(0), state_seg_n = integer(0),
-    state_seg = integer(0),
-    n_components = 0L, comp_type = integer(0), comp_diff = integer(0),
-    n_rw_components = 0L, rw_sd_id = integer(0),
-    n_rw_knots = 0L, rw_knots_n = integer(0), rw_knots = integer(0),
-    n_comp_segs = 0L, comp_seg_value = integer(0),
-    n_gp_components = 0L, gp_alpha_id = integer(0), gp_rho_id = integer(0),
-    gp_n_free = integer(0), gp_diff = integer(0), gp_M = integer(0),
-    gp_boundary_scale = numeric(0), gp_kernel = integer(0),
-    gp_nu = numeric(0), gp_w0 = numeric(0)
-  )
-  hyper_params <- list()
-  ## flags entries of comp_seg_value that index Gaussian process values
-  seg_is_gp <- logical(0)
+  states <- list()
   for (i in seq_along(params)) {
-    state <- params[[i]]$dist
-    if (!is_state_spec(state)) {
-      next
-    }
-    name <- params[[i]]$name
-    if (!isTRUE(params[[i]]$trajectory)) {
-      cli_abort(c(
-        "!" = "Time-varying {.var {name}} is not supported by this model."
-      ))
-    }
-    if (state$prior_on == "initial" &&
-          get_distribution(state$prior) == "fixed") {
-      cli_abort(c(
-        "!" = "The prior of {.var {name}} cannot be fixed when it varies
-        over time."
-      ))
-    }
-    params[[i]]$dist <- state$prior
-    span <- state_window(
-      state$future, spans_seeding = name == "I", seeding_time, t, horizon
-    )
-    ## drop random walks with no knot inside the free window
-    state$components <- Filter(
-      function(comp) comp$type != "rw" || any(comp$knots <= span$n_free),
-      state$components
-    )
-    if (length(state$components) == 0) {
-      next
-    }
-    out$n_states <- out$n_states + 1L
-    out$state_param_id <- c(out$state_param_id, i)
-    out$state_link <- c(out$state_link, as.integer(state$link == "identity"))
-    out$state_prior_on <- c(
-      out$state_prior_on, as.integer(state$prior_on == "initial")
-    )
-    out$state_direct <- c(
-      out$state_direct, as.integer(is_direct_state(state, span))
-    )
-    out$state_total <- c(out$state_total, span$total)
-    out$state_n_free <- c(out$state_n_free, span$n_free)
-    out$state_n_centre <- c(out$state_n_centre, span$n_centre)
-    out$state_comp_n <- c(out$state_comp_n, length(state$components))
-    segs <- state_segments(state$components, span)
-    out$state_seg_n <- c(out$state_seg_n, length(segs$start))
-    out$state_seg <- c(out$state_seg, segs$seg)
-
-    for (comp in state$components) {
-      first_id <- length(params) + length(hyper_params) + 1L
-      out$n_components <- out$n_components + 1L
-      out$comp_diff <- c(out$comp_diff, comp$diff)
-      if (comp$type == "rw") {
-        out$n_rw_components <- out$n_rw_components + 1L
-        out$comp_type <- c(out$comp_type, 0L)
-        kept_knots <- comp$knots[comp$knots <= span$n_free]
-        ## earlier walks have one level per knot plus an initial level
-        level_offset <- length(out$rw_knots) + length(out$rw_knots_n)
-        out$rw_sd_id <- c(out$rw_sd_id, first_id)
-        out$rw_knots_n <- c(out$rw_knots_n, length(kept_knots))
-        out$rw_knots <- c(out$rw_knots, kept_knots)
-        ## walk level at the start of each segment
-        seg_value <- level_offset + 1L + findInterval(segs$start, kept_knots)
-        hyper_params <- c(
-          hyper_params, list(make_param("bp_sd", comp$sd, lower_bound = 0))
-        )
-      } else {
-        gp <- comp$gp
-        gp_type <- gp_kernel_type(gp$kernel)
-        n_points <- span$n_free - comp$diff
-        if (n_points < 2) {
-          cli_abort(c(
-            "!" = "The Gaussian process on {.var {name}} has fewer than two
-            time points to vary over.",
-            "i" = "Check the {.arg future} setting."
-          ))
-        }
-        basis <- gp_basis_settings(gp, n_points, gp_type)
-        ## with a Gaussian process every free time point is a segment
-        seg_value <- sum(out$gp_n_free) + segs$start
-        out$n_gp_components <- out$n_gp_components + 1L
-        out$comp_type <- c(out$comp_type, 1L)
-        out$gp_alpha_id <- c(out$gp_alpha_id, first_id)
-        out$gp_rho_id <- c(out$gp_rho_id, first_id + 1L)
-        out$gp_n_free <- c(out$gp_n_free, span$n_free)
-        out$gp_diff <- c(out$gp_diff, comp$diff)
-        out$gp_M <- c(out$gp_M, as.integer(basis$M))
-        out$gp_boundary_scale <- c(out$gp_boundary_scale, basis$L)
-        out$gp_kernel <- c(out$gp_kernel, gp_type)
-        out$gp_nu <- c(out$gp_nu, gp$matern_order)
-        out$gp_w0 <- c(out$gp_w0, gp$w0)
-        hyper_params <- c(hyper_params, list(
-          make_param("alpha", gp$alpha, lower_bound = 0),
-          make_param("rho", gp$ls, lower_bound = 0)
-        ))
-      }
-      out$comp_seg_value <- c(out$comp_seg_value, seg_value)
-      seg_is_gp <- c(seg_is_gp, rep(comp$type == "gp", length(seg_value)))
+    if (is_state_spec(params[[i]]$dist)) {
+      states <- c(
+        states, list(state_data(params[[i]], i, seeding_time, t, horizon))
+      )
+      params[[i]]$dist <- params[[i]]$dist$prior
     }
   }
-  out$n_rw_knots <- length(out$rw_knots)
-  ## Gaussian process values are stored after all random walk levels
-  n_rw_levels <- out$n_rw_knots + out$n_rw_components
-  out$comp_seg_value <- out$comp_seg_value + n_rw_levels * seg_is_gp
-  out$n_comp_segs <- length(out$comp_seg_value)
+  states <- Filter(Negate(is.null), states)
+  comps <- unlist(lapply(states, `[[`, "components"), recursive = FALSE)
+  hyper_params <- unlist(lapply(comps, `[[`, "params"), recursive = FALSE)
+  comps <- place_components(comps, length(params))
+  is_gp <- vapply(comps, function(comp) comp$comp_type == 1L, logical(1))
+
+  from_states <- function(field) {
+    c(integer(0), unlist(lapply(states, `[[`, field)))
+  }
+  from_comps <- function(field, empty = integer(0)) {
+    c(empty, unlist(lapply(comps, `[[`, field)))
+  }
+  rw_knots <- from_comps("rw_knots")
+  comp_seg_value <- from_comps("comp_seg_value")
+  out <- list(
+    n_states = length(states),
+    state_param_id = from_states("state_param_id"),
+    state_link = from_states("state_link"),
+    state_prior_on = from_states("state_prior_on"),
+    state_direct = from_states("state_direct"),
+    state_total = from_states("state_total"),
+    state_n_free = from_states("state_n_free"),
+    state_n_centre = from_states("state_n_centre"),
+    state_comp_n = from_states("state_comp_n"),
+    state_seg_n = from_states("state_seg_n"),
+    state_seg = from_states("state_seg"),
+    n_components = length(comps),
+    comp_type = from_comps("comp_type"),
+    comp_diff = from_comps("comp_diff"),
+    n_rw_components = sum(!is_gp),
+    rw_sd_id = from_comps("rw_sd_id"),
+    n_rw_knots = length(rw_knots),
+    rw_knots_n = from_comps("rw_knots_n"),
+    rw_knots = rw_knots,
+    n_comp_segs = length(comp_seg_value),
+    comp_seg_value = comp_seg_value,
+    n_gp_components = sum(is_gp),
+    gp_alpha_id = from_comps("gp_alpha_id"),
+    gp_rho_id = from_comps("gp_rho_id"),
+    gp_n_free = from_comps("gp_n_free"),
+    gp_diff = from_comps("gp_diff"),
+    gp_M = from_comps("gp_M"),
+    gp_boundary_scale = from_comps("gp_boundary_scale", numeric(0)),
+    gp_kernel = from_comps("gp_kernel"),
+    gp_nu = from_comps("gp_nu", numeric(0)),
+    gp_w0 = from_comps("gp_w0", numeric(0))
+  )
   ## stan expects arrays even of length one
   counts <- startsWith(names(out), "n_")
   out[!counts] <- lapply(out[!counts], array)
   list(params = c(params, hyper_params), data = out)
+}
+
+#' Stan data of one time-varying state
+#'
+#' @param param An `<EpiNow2.params>` with a `<state_spec>` distribution.
+#' @param id The stan parameter id of `param`.
+#' @inheritParams create_stan_params
+#' @return `NULL` if no component varies within the free window of the state.
+#'   Otherwise a list of the fields of the state in the stan data, and
+#'   `components`, a list with the output of [rw_component_data()] or
+#'   [gp_component_data()] for each component.
+#' @keywords internal
+state_data <- function(param, id, seeding_time, t, horizon) {
+  state <- param$dist
+  name <- param$name
+  if (!isTRUE(param$trajectory)) {
+    cli_abort(c(
+      "!" = "Time-varying {.var {name}} is not supported by this model."
+    ))
+  }
+  if (state$prior_on == "initial" &&
+        get_distribution(state$prior) == "fixed") {
+    cli_abort(c(
+      "!" = "The prior of {.var {name}} cannot be fixed when it varies
+      over time."
+    ))
+  }
+  span <- state_window(
+    state$future, spans_seeding = name == "I", seeding_time, t, horizon
+  )
+  ## drop random walks with no knot inside the free window
+  state$components <- Filter(
+    function(comp) comp$type != "rw" || any(comp$knots <= span$n_free),
+    state$components
+  )
+  if (length(state$components) == 0) {
+    return(NULL)
+  }
+  segs <- state_segments(state$components, span)
+  list(
+    state_param_id = id,
+    state_link = as.integer(state$link == "identity"),
+    state_prior_on = as.integer(state$prior_on == "initial"),
+    state_direct = as.integer(is_direct_state(state, span)),
+    state_total = span$total,
+    state_n_free = span$n_free,
+    state_n_centre = span$n_centre,
+    state_comp_n = length(state$components),
+    state_seg_n = length(segs$start),
+    state_seg = segs$seg,
+    components = lapply(state$components, function(comp) {
+      if (comp$type == "rw") {
+        rw_component_data(comp, segs, span)
+      } else {
+        gp_component_data(comp, segs, span, name)
+      }
+    })
+  )
+}
+
+#' Place component ids and values among those of all components
+#'
+#' Hyperparameters follow the parameters in the order of the components.
+#' Gaussian process values are stored after the levels of all random walks.
+#'
+#' @param comps A list of outputs of [rw_component_data()] or
+#'   [gp_component_data()], in the order of the states and their components.
+#' @param n_params The number of parameters before the hyperparameters.
+#' @return `comps`, with ids and `comp_seg_value` shifted to their positions
+#'   among all parameters and all stored component values.
+#' @keywords internal
+place_components <- function(comps, n_params) {
+  n_before <- function(x) cumsum(x) - x
+  n_hyper <- vapply(comps, function(comp) length(comp$params), integer(1))
+  is_gp <- vapply(comps, function(comp) comp$comp_type == 1L, logical(1))
+  n_values <- vapply(comps, `[[`, integer(1), "n_values")
+  values_before <- integer(length(comps))
+  values_before[!is_gp] <- n_before(n_values[!is_gp])
+  values_before[is_gp] <- sum(n_values[!is_gp]) + n_before(n_values[is_gp])
+  Map(function(comp, id_offset, value_offset) {
+    ids <- endsWith(names(comp), "_id")
+    comp[ids] <- lapply(comp[ids], `+`, id_offset)
+    comp$comp_seg_value <- comp$comp_seg_value + value_offset
+    comp
+  }, comps, n_params + n_before(n_hyper), values_before)
+}
+
+#' Stan data of a random walk component
+#'
+#' @param comp A random walk component (see [rw_component()]).
+#' @param segs The segments of the state, from [state_segments()].
+#' @param span The windows of the state, from [state_window()].
+#' @return A list of the fields of the component in the stan data, with
+#'   `params`, its hyperparameters, and `n_values`, its number of levels. Ids
+#'   (`rw_sd_id`) count from the first hyperparameter of the component and
+#'   `comp_seg_value` from its first level.
+#' @keywords internal
+rw_component_data <- function(comp, segs, span) {
+  kept_knots <- comp$knots[comp$knots <= span$n_free]
+  list(
+    comp_type = 0L,
+    comp_diff = comp$diff,
+    rw_sd_id = 1L,
+    rw_knots_n = length(kept_knots),
+    rw_knots = kept_knots,
+    ## walk level at the start of each segment
+    comp_seg_value = 1L + findInterval(segs$start, kept_knots),
+    ## one level per knot plus an initial level
+    n_values = length(kept_knots) + 1L,
+    params = list(make_param("bp_sd", comp$sd, lower_bound = 0))
+  )
+}
+
+#' Stan data of a Gaussian process component
+#'
+#' @param comp A Gaussian process component (see [gp_component()]).
+#' @param name The name of the state, used in error messages.
+#' @inheritParams rw_component_data
+#' @return A list of the fields of the component in the stan data, with
+#'   `params`, its hyperparameters, and `n_values`, its number of values. Ids
+#'   (`gp_alpha_id`, `gp_rho_id`) count from the first hyperparameter of the
+#'   component and `comp_seg_value` from its first value.
+#' @keywords internal
+gp_component_data <- function(comp, segs, span, name) {
+  gp <- comp$gp
+  gp_type <- gp_kernel_type(gp$kernel)
+  n_points <- span$n_free - comp$diff
+  if (n_points < 2) {
+    cli_abort(c(
+      "!" = "The Gaussian process on {.var {name}} has fewer than two
+      time points to vary over.",
+      "i" = "Check the {.arg future} setting."
+    ))
+  }
+  basis <- gp_basis_settings(gp, n_points, gp_type)
+  list(
+    comp_type = 1L,
+    comp_diff = comp$diff,
+    gp_alpha_id = 1L,
+    gp_rho_id = 2L,
+    gp_n_free = span$n_free,
+    gp_diff = comp$diff,
+    gp_M = as.integer(basis$M),
+    gp_boundary_scale = basis$L,
+    gp_kernel = gp_type,
+    gp_nu = gp$matern_order,
+    gp_w0 = gp$w0,
+    ## with a Gaussian process every free time point is a segment
+    comp_seg_value = segs$start,
+    n_values = span$n_free,
+    params = list(
+      make_param("alpha", gp$alpha, lower_bound = 0),
+      make_param("rho", gp$ls, lower_bound = 0)
+    )
+  )
 }
 
 #' Test whether a state equals its single component
