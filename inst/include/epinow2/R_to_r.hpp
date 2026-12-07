@@ -12,13 +12,18 @@
  * the root of
  *   f(r; R, p) = R sum_k p_k exp(-r k) - 1.
  *
- * Forward. Newton's method on doubles. Start at
- * r = fmax((R - 1) / (R m), -1), with m = sum_k k p_k the mean generation
- * time, and take steps f / f_r until a step is no larger than abs_tol in
- * absolute value or 100 steps have been taken. The value
- * returned is r after the last step. f is convex and decreasing in r, so
- * from the first step on Newton approaches the root from one side and
- * converges quadratically; the cap only guards against pathological inputs.
+ * Forward. Newton's method on doubles, taking steps f / f_r until a step is
+ * no larger than abs_tol in absolute value or 100 steps have been taken. The
+ * value returned is r after the last step. f is convex and decreasing in r,
+ * so Newton started below the root approaches it from below without
+ * overshooting. The start is the largest of the lower bounds
+ *   log(R) / m, with m = sum_k k p_k the mean generation time, which holds
+ *     as sum_k p_k exp(-r k) >= exp(-r m), and
+ *   (log(R) + log(p_k)) / k for each k > 0 with p_k > 0, which holds as
+ *     sum_k p_k exp(-r k) >= p_k exp(-r k).
+ * The second kind is close to the root for small R, where the root is far
+ * below log(R) / m and Newton from there would need many steps. At the start
+ * no p_k exp(-r k) exceeds 1 / R, and later steps only increase r.
  * This code is based on Julia code from
  * https://github.com/CDCgov/Rt-without-renewal/blob/d6344cc6e451e3e6c4188e4984247f890ae60795/EpiAware/test/predictive_checking/fast_approx_for_r.jl
  * under Apache license 2.0.
@@ -33,9 +38,10 @@
  *   dr'/dr   = S2 (R S0 - 1) / (R S1^2),
  *   dr'/dR   = 1 / (R^2 S1),
  *   dr'/dp_k = exp(-r k) (S1 - k (S0 - 1 / R)) / S1^2.
- * The starting value (R - 1) / (R m) has
- *   dr/dR = 1 / (R^2 m),  dr/dp_k = -k r / m,
- * and no gradient where it is clamped at -1.
+ * The start log(R) / m has
+ *   dr/dR = 1 / (R m),  dr/dp_k = -k r / m,
+ * and the start (log(R) + log(p_j)) / j has
+ *   dr/dR = 1 / (R j),  dr/dp_j = 1 / (j p_j).
  *
  * Either of R and gt_rev_pmf may be var or double; only the gradients of
  * var inputs are computed. As with convolve_with_rev_pmf(), the function
@@ -94,6 +100,33 @@ inline double R_to_r_mean_gt(const Eigen::VectorXd& g) {
   return mean_gt;
 }
 
+/**
+ * Starting value of the Newton solver, below the root.
+ *
+ * @param R Reproduction number.
+ * @param g Reversed generation time PMF.
+ * @param j Set to the k of the bound (log(R) + log(p_k)) / k used as the
+ *   start, or to 0 where the start is log(R) / m.
+ * @return The starting value.
+ */
+inline double R_to_r_start(double R, const Eigen::VectorXd& g, int& j) {
+  const int G = g.size();
+  const double log_R = std::log(R);
+  double r = log_R / R_to_r_mean_gt(g);
+  j = 0;
+  for (int k = 1; k < G; ++k) {
+    const double p = g(G - 1 - k);
+    if (p > 0) {
+      const double bound = (log_R + std::log(p)) / k;
+      if (bound > r) {
+        r = bound;
+        j = k;
+      }
+    }
+  }
+  return r;
+}
+
 /** Maximum number of Newton steps taken by R_to_r_newton(). */
 constexpr int R_to_r_max_steps = 100;
 
@@ -106,12 +139,17 @@ constexpr int R_to_r_max_steps = 100;
  * @param iterates If not null, set to the starting value and the value after
  *   each step, so it needs space for R_to_r_max_steps + 1 values.
  * @param n_steps If not null, set to the number of steps taken.
+ * @param start If not null, set to the j of R_to_r_start().
  * @return The growth rate after the last step.
  */
 inline double R_to_r_newton(double R, const Eigen::VectorXd& g,
                             double abs_tol, double* iterates = nullptr,
-                            int* n_steps = nullptr) {
-  double r = std::fmax((R - 1) / (R * R_to_r_mean_gt(g)), -1.0);
+                            int* n_steps = nullptr, int* start = nullptr) {
+  int j;
+  double r = R_to_r_start(R, g, j);
+  if (start) {
+    *start = j;
+  }
   double step = abs_tol + 1;
   int i = 0;
   if (iterates) {
@@ -164,8 +202,9 @@ inline stan::return_type_t<T0, T1> R_to_r(const T0& R, const T1& gt_rev_pmf,
     arena_t<Eigen::VectorXd> g_val = value_of(g_a);
     arena_t<Eigen::VectorXd> iterates(internal::R_to_r_max_steps + 1);
     int n_steps = 0;
-    const double r = internal::R_to_r_newton(R_d, g_val, abs_tol,
-                                             iterates.data(), &n_steps);
+    int start = 0;
+    const double r = internal::R_to_r_newton(
+        R_d, g_val, abs_tol, iterates.data(), &n_steps, &start);
     var res(r);
     T0 R_v = R;
     stan::math::reverse_pass_callback([=]() mutable {
@@ -190,15 +229,22 @@ inline stan::return_type_t<T0, T1> R_to_r(const T0& R, const T1& gt_rev_pmf,
         }
         rbar *= s2 * (R_d * s0 - 1) / (R_d * s1_sq);
       }
-      const double mean_gt = internal::R_to_r_mean_gt(g_val);
-      if ((R_d - 1) / (R_d * mean_gt) > -1) {
+      if (start == 0) {
+        const double mean_gt = internal::R_to_r_mean_gt(g_val);
         if constexpr (R_var) {
-          Rbar += rbar / (R_d * R_d * mean_gt);
+          Rbar += rbar / (R_d * mean_gt);
         }
         if constexpr (g_var) {
           for (int k = 0; k < G; ++k) {
             gbar(G - 1 - k) -= rbar * k * iterates(0) / mean_gt;
           }
+        }
+      } else {
+        if constexpr (R_var) {
+          Rbar += rbar / (R_d * start);
+        }
+        if constexpr (g_var) {
+          gbar(G - 1 - start) += rbar / (start * g_val(G - 1 - start));
         }
       }
       if constexpr (R_var) {
