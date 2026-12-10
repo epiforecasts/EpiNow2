@@ -1097,10 +1097,13 @@ create_stan_delays <- function(..., time_points = 1L) {
     })
   ))))
   ## assign prior weights
+  ## The mask is over the flattened components, but the setting is per
+  ## option, so repeat each option's setting for each of its components.
   weight_priors <- vapply(
-    delays[parametric], attr, "weight_prior",
+    delays, attr, "weight_prior",
     FUN.VALUE = logical(1)
-  )
+  )[rep(seq_along(delays), times = type_n)]
+  weight_priors <- weight_priors[parametric]
   ret$weight <- array(rep(1, ret$n_p))
   ret$weight[weight_priors] <- time_points
   ## assign distribution
