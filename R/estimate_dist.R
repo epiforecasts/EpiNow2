@@ -690,8 +690,8 @@ estimate_dist <- function(data,
 
 #' Finite maximum of a prior `<dist_spec>`
 #'
-#' An unconstrained `<dist_spec>` has an infinite or missing maximum, which is
-#' returned as `NULL` so that the caller can fall back to the data.
+#' An unconstrained `<dist_spec>` has an infinite or missing maximum. This is
+#' returned as `NULL`, and the caller then uses the maximum from the data.
 #'
 #' @param prior A `<dist_spec>`.
 #' @return A single finite number or `NULL`.
