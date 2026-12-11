@@ -42,6 +42,14 @@ test_that("fill_missing warns about initial data points", {
   )
 })
 
+test_that("fill_missing does not detect an accumulation frequency when ignoring missing dates", {
+  expect_no_message(
+    filled <- fill_missing(cases, missing_dates = "ignore")
+  )
+  expect_equal(min(filled$date), min(cases$date))
+  expect_false(any(filled$accumulate))
+})
+
 test_that("add_horizon works", {
   expect_equal(nrow(add_horizon(cases, horizon = 7L)), nrow(cases) + 7L)
 })
