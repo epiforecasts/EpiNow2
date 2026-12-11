@@ -5,11 +5,18 @@
  *
  *   x[i] = inv_link(link(level) - shift + dev_1[i] + dev_2[i] + ...)
  *
- * Each deviation is a random walk or an approximate Gaussian process, on the
- * level or on its first differences. `shift` centres the components on first
- * differences over the observation window to keep the level identifiable. A
- * state varies over its free window, then holds its last value. It is
- * computed once per segment (see `data/states.stan`).
+ * Each deviation (a component) is a random walk or an approximate Gaussian
+ * process, on the level or on its first differences. `shift` centres the
+ * components on first differences over the observation window to keep the
+ * level identifiable. A state varies over its free window, then holds its
+ * last value.
+ *
+ * Terms used below:
+ * - segment: a stretch of consecutive time points over which a state is
+ *   constant. A state with a Gaussian process has one segment per free time
+ *   point; a state with only random walks has one per interval between knots.
+ *   The trajectory is computed once per segment and then spread over time.
+ * - knot: a time point at which a random walk takes a step.
  *
  * Functions come in the order the model uses them: setup in transformed data,
  * then assembly of the trajectories, then access to them.
@@ -168,8 +175,9 @@ vector state_at_segs(real level, int link, vector comp_values,
                      array[] int comp_seg_value, int start, array[] int diff,
                      vector weight) {
   int n = num_elements(weight);
-  // initialised with the first component to save an autodiff variable per
-  // segment
+  // the values of component k start (k - 1) * n entries after `start`.
+  // x is initialised with the first component to save an autodiff variable
+  // per segment
   vector[n] x = seg_values(comp_values, comp_seg_value, start, n);
   real shift = 0;
   if (diff[1] == 1) {
@@ -184,6 +192,8 @@ vector state_at_segs(real level, int link, vector comp_values,
       shift += dot_product(value, weight);
     }
   }
+  // `shift` is the weighted mean of the first-difference components over the
+  // centring window, so they average to zero there and `level` is identified
   real link_level = link == 0 ? log(level) : level;
   x = (link_level - shift) + x;
   return link == 0 ? exp(x) : x;

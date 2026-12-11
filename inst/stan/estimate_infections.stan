@@ -124,6 +124,9 @@ transformed parameters {
         gp_basis, gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale,
         gp_kernel, gp_nu
       );
+      // component values are the random walk levels followed by the Gaussian
+      // process deviations, indexed through comp_seg_value; the trajectories
+      // of all states are stacked into one vector and sliced out below
       vector[sum(state_length)] states = get_all_states(
         state_level, append_row(rw_values, gp_values), comp_seg_value,
         comp_diff, state_seg_weight, state_length, state_comp_n, state_seg_n,
