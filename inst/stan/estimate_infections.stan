@@ -1,3 +1,10 @@
+// Latent infections follow from Rt through the renewal equation or, in
+// back-calculation, from reported cases shifted back in time and scaled by a
+// time-varying factor. Expected reports are the infections convolved with the
+// reporting delay, adjusted for the day of the week, scaled by the fraction
+// observed, truncated near the present and compared with the data in the
+// likelihood. Rt and the scaling vary over time as states (see
+// functions/state.stan).
 functions {
 #include functions/primarycensored.stan
 #include functions/convolve.stan
