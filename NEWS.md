@@ -40,6 +40,8 @@
 
 ## Bug fixes
 
+- A bug was fixed where samples from a fit made with the `cmdstanr` backend were permuted separately for each variable, so draw `i` of one parameter did not belong to the same posterior draw as draw `i` of another. `forecast_infections()` with `R = NULL` now reproduces the fit.
+- `forecast_infections()` now reshapes an `R` data frame by `date` and `sample` rather than reading `value` in row order, and errors if there is not exactly one value for each combination.
 - A bug was fixed where `create_shifted_cases()` did not replace initial missing observations with zeroes.
 - A bug was fixed where `get_samples()` reported the reporting overdispersion of an `estimate_infections()` fit under the name `R0`.
 - A bug was fixed where `epinow()` accepted an existing file as `target_folder` and failed later while saving results.

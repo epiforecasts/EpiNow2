@@ -386,7 +386,18 @@ forecast_infections <- function(estimates,
     if (inherits(R, "data.frame")) {
       R <- as.data.table(R)
       R <- R[, .(date, sample, value)]
-      draws$R <- t(matrix(R$value, ncol = length(unique(R$sample))))
+      if (anyDuplicated(R[, .(date, sample)]) ||
+        nrow(R) != length(unique(R$date)) * length(unique(R$sample))) {
+        cli_abort(
+          c(
+            "!" = "{.arg R} must have exactly one value for each combination
+            of {.field date} and {.field sample}."
+          )
+        )
+      }
+      draws$R <- t(as.matrix(
+        dcast(R, date ~ sample, value.var = "value")[, date := NULL]
+      ))
       # ignore samples and use data.frame max instead
       samples <- max(R$sample)
     } else {
