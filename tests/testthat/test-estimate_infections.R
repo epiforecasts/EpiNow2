@@ -776,19 +776,25 @@ state_components <- function(data, param) {
   }
   comps <- sum(data$state_comp_n[seq_len(s - 1)]) +
     seq_len(data$state_comp_n[s])
+  # 0 = random walk, 1 = Gaussian process: hyperparameter ids follow the
+  # order of the components
+  type <- rep(c(0L, 1L), c(data$n_rw_components, data$n_gp_components))[
+    order(c(data$rw_sd_id, data$gp_alpha_id))
+  ]
+  # the free window of the first Gaussian process of the state, if any
+  gp <- cumsum(type == 1L)[comps[type[comps] == 1L]]
   list(
     prior_on = as.integer(data$state_prior_on[s]),
     # time points after the end of the data over which the state varies
     future = as.integer(
-      data$state_n_free[s] - data$state_length[s] + data$horizon
+      data$gp_n_free[gp[1]] - data$state_length[s] + data$horizon
     ),
-    type = as.integer(data$comp_type[comps]),
+    type = type[comps],
     diff = as.integer(data$comp_diff[comps])
   )
 }
 
 test_that("estimate_infections builds the Rt state from the Rt settings", {
-  # comp_type: 0 = random walk, 1 = Gaussian process
   default <- state_components(capture_stan_data()$data, "R")
   expect_identical(default$prior_on, 1L)
   expect_identical(default$type, 1L)
@@ -803,8 +809,11 @@ test_that("estimate_infections builds the Rt state from the Rt settings", {
 
   rw <- capture_stan_data(rt = rt_opts(rw = 7))$data
   expect_identical(state_components(rw, "R")$type, c(1L, 0L))
+  # the level of the walk at each segment steps up every 7 days
+  rw_levels <- tail(as.integer(rw$comp_seg_value), as.integer(rw$state_seg_n))
   expect_identical(
-    as.integer(rw$rw_knots), as.integer(seq(7, rw$rw_knots_n * 7, by = 7))
+    which(diff(rw_levels) == 1L) + 1L,
+    seq(7L, as.integer(rw$rw_knots_n) * 7L, by = 7L)
   )
 
   rw_only <- capture_stan_data(rt = rt_opts(rw = 7), gp = NULL)$data

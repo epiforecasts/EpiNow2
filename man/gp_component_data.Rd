@@ -17,7 +17,8 @@ gp_component_data(comp, segs, span, name)
 }
 \value{
 A list of the fields of the component in the stan data, with
-\code{params}, its hyperparameters, and \code{n_values}, its number of values. Ids
+\code{type} (\code{"gp"}), \code{params}, its hyperparameters, and \code{n_values}, its
+number of values. Ids
 (\code{gp_alpha_id}, \code{gp_rho_id}) count from the first hyperparameter of the
 component and \code{comp_seg_value} from its first value.
 }

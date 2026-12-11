@@ -15,7 +15,8 @@ rw_component_data(comp, segs, span)
 }
 \value{
 A list of the fields of the component in the stan data, with
-\code{params}, its hyperparameters, and \code{n_values}, its number of levels. Ids
+\code{type} (\code{"rw"}), \code{params}, its hyperparameters, and \code{n_values}, its
+number of levels. Ids
 (\code{rw_sd_id}) count from the first hyperparameter of the component and
 \code{comp_seg_value} from its first level.
 }

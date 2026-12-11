@@ -45,15 +45,14 @@ test_that("create_stan_params emits random walk state data", {
   expect_identical(out$state_param_id, array(1L))
   expect_identical(out$state_link, array(0L))
   expect_identical(out$state_comp_n, array(1L))
-  expect_identical(out$comp_type, array(0L))
   expect_identical(out$comp_diff, array(1L))
   expect_identical(out$n_rw_components, 1L)
   expect_identical(out$n_gp_components, 0L)
   # the knot after the free window (30 days) is dropped
   expect_identical(out$rw_knots_n, array(2L))
-  expect_identical(out$rw_knots, array(c(5L, 15L)))
   # the state is constant from each knot: one segment per walk level
   expect_identical(out$state_seg_n, array(3L))
+  expect_identical(out$state_seg, array(findInterval(1:37, c(1L, 5L, 15L))))
   expect_identical(out$comp_seg_value, array(1:3))
   # the step sd is a parameter of its own, after the level
   expect_identical(out$rw_sd_id, array(2L))
@@ -66,7 +65,6 @@ test_that("create_stan_params emits Gaussian process state data", {
   out <- stan_params(state_params(
     "R", new_state(Normal(0.5, 0.1), components = list(gp(diff = TRUE)))
   ))
-  expect_identical(out$comp_type, array(1L))
   expect_identical(out$n_gp_components, 1L)
   expect_identical(out$gp_kernel, array(2L)) # matern default
   expect_identical(out$gp_n_free, array(30L))
@@ -110,7 +108,6 @@ test_that("create_stan_params emits a composed GP and random walk state", {
   ))
   expect_identical(out$n_components, 2L)
   expect_identical(out$state_comp_n, array(2L))
-  expect_identical(out$comp_type, array(c(1L, 0L)))
   expect_identical(out$comp_diff, array(c(1L, 1L)))
   # a segment at every time point; GP values follow the three walk levels
   expect_identical(
@@ -127,7 +124,7 @@ test_that("create_stan_params sets the windows from the future setting", {
       LogNormal(mean = 1, sd = 0.5), components = list(gp(diff = TRUE)),
       future = future
     )))
-    c(out$state_length, out$state_n_free, out$state_n_centre)
+    c(out$state_length, out$gp_n_free, out$state_n_centre)
   }
   # 37 days after seeding, of which 30 observed
   expect_identical(window("latest"), c(37L, 30L, 30L))

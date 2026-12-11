@@ -1155,7 +1155,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   comps <- unlist(lapply(states, `[[`, "components"), recursive = FALSE)
   hyper_params <- unlist(lapply(comps, `[[`, "params"), recursive = FALSE)
   comps <- place_components(comps, length(params))
-  is_gp <- vapply(comps, function(comp) comp$comp_type == 1L, logical(1))
+  is_gp <- vapply(comps, function(comp) comp$type == "gp", logical(1))
 
   from_states <- function(field) {
     c(integer(0), unlist(lapply(states, `[[`, field)))
@@ -1163,7 +1163,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   from_comps <- function(field, empty = integer(0)) {
     c(empty, unlist(lapply(comps, `[[`, field)))
   }
-  rw_knots <- from_comps("rw_knots")
+  rw_knots_n <- from_comps("rw_knots_n")
   comp_seg_value <- from_comps("comp_seg_value")
   out <- list(
     n_states = length(states),
@@ -1172,19 +1172,16 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     state_prior_on = from_states("state_prior_on"),
     state_direct = from_states("state_direct"),
     state_length = from_states("state_length"),
-    state_n_free = from_states("state_n_free"),
     state_n_centre = from_states("state_n_centre"),
     state_comp_n = from_states("state_comp_n"),
     state_seg_n = from_states("state_seg_n"),
     state_seg = from_states("state_seg"),
     n_components = length(comps),
-    comp_type = from_comps("comp_type"),
     comp_diff = from_comps("comp_diff"),
     n_rw_components = sum(!is_gp),
     rw_sd_id = from_comps("rw_sd_id"),
-    n_rw_knots = length(rw_knots),
-    rw_knots_n = from_comps("rw_knots_n"),
-    rw_knots = rw_knots,
+    n_rw_knots = sum(rw_knots_n),
+    rw_knots_n = rw_knots_n,
     n_comp_segs = length(comp_seg_value),
     comp_seg_value = comp_seg_value,
     n_gp_components = sum(is_gp),
@@ -1247,7 +1244,6 @@ state_data <- function(param, id, seeding_time, t, horizon) {
     state_prior_on = as.integer(state$prior_on == "initial"),
     state_direct = as.integer(is_direct_state(state, span)),
     state_length = span$length,
-    state_n_free = span$n_free,
     state_n_centre = span$n_centre,
     state_comp_n = length(state$components),
     state_seg_n = length(segs$start),
@@ -1276,7 +1272,7 @@ state_data <- function(param, id, seeding_time, t, horizon) {
 place_components <- function(comps, n_params) {
   n_before <- function(x) cumsum(x) - x
   n_hyper <- vapply(comps, function(comp) length(comp$params), integer(1))
-  is_gp <- vapply(comps, function(comp) comp$comp_type == 1L, logical(1))
+  is_gp <- vapply(comps, function(comp) comp$type == "gp", logical(1))
   n_values <- vapply(comps, `[[`, integer(1), "n_values")
   values_before <- integer(length(comps))
   values_before[!is_gp] <- n_before(n_values[!is_gp])
@@ -1295,18 +1291,18 @@ place_components <- function(comps, n_params) {
 #' @param segs The segments of the state, from [state_segments()].
 #' @param span The windows of the state, from [state_window()].
 #' @return A list of the fields of the component in the stan data, with
-#'   `params`, its hyperparameters, and `n_values`, its number of levels. Ids
+#'   `type` (`"rw"`), `params`, its hyperparameters, and `n_values`, its
+#'   number of levels. Ids
 #'   (`rw_sd_id`) count from the first hyperparameter of the component and
 #'   `comp_seg_value` from its first level.
 #' @keywords internal
 rw_component_data <- function(comp, segs, span) {
   kept_knots <- comp$knots[comp$knots <= span$n_free]
   list(
-    comp_type = 0L,
+    type = "rw",
     comp_diff = comp$diff,
     rw_sd_id = 1L,
     rw_knots_n = length(kept_knots),
-    rw_knots = kept_knots,
     ## walk level at the start of each segment
     comp_seg_value = 1L + findInterval(segs$start, kept_knots),
     ## one level per knot plus an initial level
@@ -1321,7 +1317,8 @@ rw_component_data <- function(comp, segs, span) {
 #' @param name The name of the state, used in error messages.
 #' @inheritParams rw_component_data
 #' @return A list of the fields of the component in the stan data, with
-#'   `params`, its hyperparameters, and `n_values`, its number of values. Ids
+#'   `type` (`"gp"`), `params`, its hyperparameters, and `n_values`, its
+#'   number of values. Ids
 #'   (`gp_alpha_id`, `gp_rho_id`) count from the first hyperparameter of the
 #'   component and `comp_seg_value` from its first value.
 #' @keywords internal
@@ -1338,7 +1335,7 @@ gp_component_data <- function(comp, segs, span, name) {
   }
   basis <- gp_basis_settings(gp, n_points, gp_type)
   list(
-    comp_type = 1L,
+    type = "gp",
     comp_diff = comp$diff,
     gp_alpha_id = 1L,
     gp_rho_id = 2L,

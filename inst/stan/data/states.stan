@@ -20,7 +20,6 @@ array[sum(state_length)] int<lower = 1> state_seg; // segment of each time point
 
 // components of all states, ordered by state
 int<lower = 0> n_components;
-array[n_components] int<lower = 0, upper = 1> comp_type; // 0 = RW, 1 = GP
 // 1 if the component acts on first differences, 0 if on the level
 array[n_components] int<lower = 0, upper = 1> comp_diff;
 // position of the value of each component at each segment of its state in the
