@@ -265,8 +265,8 @@ extract_stan_samples <- function(stan_fit, pars = NULL, include = TRUE) {
     variable := sub("\\[.*$", "", variable)
   ]
   samples <- split(samples_df, by = "variable")
+  permutation <- sample(max(samples_df$.draw))
   samples <- map(samples, function(df) {
-    permutation <- sample(max(df$.draw), max(df$.draw), replace = FALSE)
     df <- df[, new_draw := permutation[.draw]]
     setkey(df, new_draw)
     max_indices <- strsplit(tail(df$index, 1), split = ",", fixed = TRUE)[[1]]
