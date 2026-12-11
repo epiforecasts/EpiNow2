@@ -404,8 +404,9 @@ estimate_dist <- function(data,
 #' @return `prior`, invisibly if valid; otherwise an error is raised.
 #' @keywords internal
 .check_prior <- function(prior) {
-  if (!inherits(prior, "dist_spec") || is.null(prior$distribution) ||
-    is.null(prior$parameters)) {
+  is_single <- inherits(prior, "dist_spec") &&
+    !is.null(prior$distribution) && !is.null(prior$parameters)
+  if (!is_single) {
     cli_abort(c(
       "x" = "{.arg prior} must be a single parametric {.cls dist_spec}.",
       "i" = "For example, {.code LogNormal(meanlog = Normal(1, 1),
