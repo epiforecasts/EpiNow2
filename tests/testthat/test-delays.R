@@ -94,6 +94,32 @@ test_that("distributions incompatible with stan models are caught", {
   ), "lognormal")
 })
 
+test_that("create_stan_delays weights composite delays per option", {
+  delays <- delay_opts(example_incubation_period + example_reporting_delay)
+  data <- EpiNow2:::create_stan_delays(
+    generation_time = gt_opts(example_generation_time),
+    reporting = delays,
+    truncation = trunc_opts(),
+    time_points = 60
+  )
+  # The generation time and both components of the reporting delay are
+  # weighted; the default truncation is fixed and unweighted.
+  expect_equal(as.numeric(data$delay_weight), c(60, 60, 60))
+
+  truncation <- trunc_opts(
+    LogNormal(meanlog = Normal(-1, 0.1), sdlog = Normal(0.83, 0.1), max = 3)
+  )
+  data <- EpiNow2:::create_stan_delays(
+    generation_time = gt_opts(example_generation_time),
+    reporting = delays,
+    truncation = truncation,
+    time_points = 60
+  )
+  # The uncertain truncation adds a fourth weighted component; its own
+  # default weight_prior is FALSE.
+  expect_equal(as.numeric(data$delay_weight), c(60, 60, 60, 1))
+})
+
 test_that("deprecated default_cdf_cutoff maps to 1 - x as default_cdf_max", {
   expect_warning(
     dist <- suppressMessages(
