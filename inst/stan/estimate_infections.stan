@@ -39,6 +39,8 @@ transformed data {
     );
   }
 
+  int n_params = n_params_fixed + n_params_variable;
+
   // initial infections scaling (on the log scale)
   real initial_infections_guess;
   if (num_elements(cases) > 0) {
@@ -98,147 +100,144 @@ transformed parameters {
   vector[estimate_r ? 0 : t] noise;
   vector[n_states] state_init; // initial value of each state
 
-  // time-varying states: Rt, or the scaling of the shifted reported cases
-  profile("states") {
-    vector[n_states] state_level = get_params(
-      state_param_id, params_fixed_lookup, params_variable_lookup,
-      params_value, params
+  // a local block, so that the values of all parameters are not saved
+  {
+    vector[n_params] param_values = get_all_params(
+      params_fixed_lookup, params_variable_lookup, params_value, params
     );
-    vector[n_gp_components] gp_alpha = get_params(
-      gp_alpha_id, params_fixed_lookup, params_variable_lookup, params_value,
-      params
-    );
-    vector[n_gp_components] gp_rho = get_params(
-      gp_rho_id, params_fixed_lookup, params_variable_lookup, params_value,
-      params
-    );
-    vector[sum(state_total)] states = get_all_states(
-      state_level,
-      append_row(
-        rw_levels(state_rw_steps, rw_knots_n),
-        gp_devs(
-          state_gp_eta, gp_alpha, gp_rho, gp_basis, gp_n_free, gp_diff,
-          gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
-        )
-      ),
-      comp_seg_value, comp_diff, state_seg_weight, state_total, state_comp_n,
-      state_seg_n, state_seg, state_link, state_direct
-    );
-    state_init = state_initial_values(states, state_offset);
-    if (estimate_r) {
-      // the prior of R applies to R[1] (see state_init_priors_lp)
-      R = state_slice(
-        param_id_R, ot_h,
-        get_param(
-          param_id_R, params_fixed_lookup, params_variable_lookup,
-          params_value, params
+
+    // time-varying states: Rt, or the scaling of the shifted reported cases
+    profile("states") {
+      vector[n_states] state_level = param_values[state_param_id];
+      vector[n_gp_components] gp_alpha = param_values[gp_alpha_id];
+      vector[n_gp_components] gp_rho = param_values[gp_rho_id];
+      vector[sum(state_total)] states = get_all_states(
+        state_level,
+        append_row(
+          rw_levels(state_rw_steps, rw_knots_n),
+          gp_devs(
+            state_gp_eta, gp_alpha, gp_rho, gp_basis, gp_n_free, gp_diff,
+            gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
+          )
         ),
-        states, state_param_id, state_offset
+        comp_seg_value, comp_diff, state_seg_weight, state_total, state_comp_n,
+        state_seg_n, state_seg, state_link, state_direct
       );
+      state_init = state_initial_values(states, state_offset);
+      if (estimate_r) {
+        // the prior of R applies to R[1] (see state_init_priors_lp)
+        R = state_slice(
+          param_id_R, ot_h,
+          get_param(param_id_R, param_values),
+          states, state_param_id, state_offset
+        );
+      } else {
+        // log scaling of the shifted cases, zero without a state
+        noise = state_slice(
+          param_id_I, t, 0, states, state_param_id, state_offset
+        );
+      }
+    }
+
+    // Estimate latent infections
+    if (estimate_r) {
+      profile("gt") {
+        gt_rev_pmf = get_delay_rev_pmf(
+          delay_id_generation_time,
+          delay_type_max[delay_id_generation_time] + 1, delay_types_p,
+          delay_types_id, delay_types_groups, delay_max, delay_np_pmf_use,
+          delay_np_pmf_groups, delay_params, delay_params_groups, delay_dist,
+          1, 1, 0
+        );
+      }
+      profile("infections") {
+        real fraction_observed = get_param(
+          param_id_fraction_observed, param_values
+        );
+        real pop = get_param(param_id_pop, param_values);
+        infections = generate_infections(
+          R, seeding_time, gt_rev_pmf, initial_infections, pop, use_pop,
+          pop_floor, future_time, obs_scale, fraction_observed, 1
+        );
+      }
     } else {
-      // log scaling of the shifted cases, zero without a state
-      noise = state_slice(
-        param_id_I, t, 0, states, state_param_id, state_offset
-      );
+      // via deconvolution
+      profile("infections") {
+        infections = deconvolve_infections(
+          shifted_cases, noise, param_id_I == 0, backcalc_prior
+        );
+      }
     }
-  }
 
-  // Estimate latent infections
-  if (estimate_r) {
-    profile("gt") {
-      gt_rev_pmf = get_delay_rev_pmf(
-        delay_id_generation_time, delay_type_max[delay_id_generation_time] + 1,
-        delay_types_p, delay_types_id, delay_types_groups, delay_max,
-        delay_np_pmf_use, delay_np_pmf_groups, delay_params, delay_params_groups,
-        delay_dist, 1, 1, 0
-      );
+    // convolve from latent infections to mean of observations
+    if (delay_id_reporting) {
+      vector[delay_type_max[delay_id_reporting] + 1] reporting_rev_pmf;
+      profile("delays") {
+        reporting_rev_pmf = get_delay_rev_pmf(
+          delay_id_reporting, delay_type_max[delay_id_reporting] + 1,
+          delay_types_p, delay_types_id, delay_types_groups, delay_max,
+          delay_np_pmf_use, delay_np_pmf_groups, delay_params,
+          delay_params_groups, delay_dist, 0, 1, 0
+        );
+      }
+      profile("reports") {
+        reports = convolve_to_report(
+          infections, reporting_rev_pmf, seeding_time
+        );
+      }
+    } else {
+      reports = infections[(seeding_time + 1):t];
     }
-    profile("infections") {
-      real fraction_observed = get_param(
-        param_id_fraction_observed, params_fixed_lookup, params_variable_lookup, params_value,
-        params
-      );
-      real pop = get_param(
-        param_id_pop, params_fixed_lookup, params_variable_lookup, params_value,
-        params
-      );
-      infections = generate_infections(
-        R, seeding_time, gt_rev_pmf, initial_infections, pop, use_pop, pop_floor,
-        future_time, obs_scale, fraction_observed, 1
-      );
-    }
-  } else {
-    // via deconvolution
-    profile("infections") {
-      infections = deconvolve_infections(
-        shifted_cases, noise, param_id_I == 0, backcalc_prior
-      );
-    }
-  }
 
-  // convolve from latent infections to mean of observations
-  if (delay_id_reporting) {
-    vector[delay_type_max[delay_id_reporting] + 1] reporting_rev_pmf;
-    profile("delays") {
-      reporting_rev_pmf = get_delay_rev_pmf(
-        delay_id_reporting, delay_type_max[delay_id_reporting] + 1,
-        delay_types_p, delay_types_id, delay_types_groups, delay_max,
-        delay_np_pmf_use, delay_np_pmf_groups, delay_params, delay_params_groups,
-        delay_dist, 0, 1, 0
-      );
+    // weekly reporting effect
+    if (week_effect > 1) {
+      profile("day of the week") {
+        reports = day_of_week_effect(reports, day_of_week, day_of_week_simplex);
+      }
     }
-    profile("reports") {
-      reports = convolve_to_report(infections, reporting_rev_pmf, seeding_time);
-    }
-  } else {
-    reports = infections[(seeding_time + 1):t];
-  }
 
-  // weekly reporting effect
-  if (week_effect > 1) {
-    profile("day of the week") {
-      reports = day_of_week_effect(reports, day_of_week, day_of_week_simplex);
+    // scaling of reported cases by fraction observed
+    if (obs_scale) {
+      profile("scale") {
+        real fraction_observed = get_param(
+          param_id_fraction_observed, param_values
+        );
+        reports = scale_obs(reports, fraction_observed);
+      }
     }
-  }
 
-  // scaling of reported cases by fraction observed
-  if (obs_scale) {
-    profile("scale") {
-      real fraction_observed = get_param(
-        param_id_fraction_observed, params_fixed_lookup, params_variable_lookup, params_value,
-        params
-      );
-      reports = scale_obs(reports, fraction_observed);
+    // truncate near time cases to observed reports
+    if (delay_id_truncation) {
+      vector[delay_type_max[delay_id_truncation] + 1] trunc_rev_cmf;
+      profile("truncation") {
+        trunc_rev_cmf = get_delay_rev_pmf(
+          delay_id_truncation, delay_type_max[delay_id_truncation] + 1,
+          delay_types_p, delay_types_id, delay_types_groups, delay_max,
+          delay_np_pmf_use, delay_np_pmf_groups, delay_params,
+          delay_params_groups, delay_dist, 0, 1, 1
+        );
+      }
+      profile("truncate") {
+        obs_reports = truncate_obs(reports[1:ot], trunc_rev_cmf, 0);
+      }
+    } else {
+      obs_reports = reports[1:ot];
     }
-  }
 
-  // truncate near time cases to observed reports
-  if (delay_id_truncation) {
-    vector[delay_type_max[delay_id_truncation] + 1] trunc_rev_cmf;
-    profile("truncation") {
-      trunc_rev_cmf = get_delay_rev_pmf(
-        delay_id_truncation, delay_type_max[delay_id_truncation] + 1,
-        delay_types_p, delay_types_id, delay_types_groups, delay_max,
-        delay_np_pmf_use, delay_np_pmf_groups, delay_params, delay_params_groups,
-        delay_dist, 0, 1, 1
-      );
-    }
-    profile("truncate") {
-      obs_reports = truncate_obs(reports[1:ot], trunc_rev_cmf, 0);
-    }
-  } else {
-    obs_reports = reports[1:ot];
-  }
-
-  // accumulate reports
-  if (any_accumulate) {
-     profile("accumulate") {
-       obs_reports = accumulate_reports(obs_reports, accumulate);
+    // accumulate reports
+    if (any_accumulate) {
+       profile("accumulate") {
+         obs_reports = accumulate_reports(obs_reports, accumulate);
+      }
     }
   }
 }
 
 model {
+  vector[n_params] param_values = get_all_params(
+    params_fixed_lookup, params_variable_lookup, params_value, params
+  );
+
   // penalized priors for delay distributions
   profile("delays lp") {
     delays_lp(
@@ -258,20 +257,11 @@ model {
   profile("state lp") {
     rw_steps_lp(
       state_rw_steps,
-      get_params(
-        rw_sd_id, params_fixed_lookup, params_variable_lookup, params_value,
-        params
-      ),
-      rw_knots_n
+      param_values[rw_sd_id], rw_knots_n
     );
     gaussian_process_lp(state_gp_eta);
     state_init_priors_lp(
-      state_init,
-      get_params(
-        state_param_id, params_fixed_lookup, params_variable_lookup,
-        params_value, params
-      ),
-      state_prior_on, state_param_id, state_link, params_variable_lookup,
+      state_init, param_values[state_param_id], state_prior_on, state_param_id, state_link, params_variable_lookup,
       prior_dist, prior_dist_params, params_lower, params_upper
     );
   }
@@ -287,8 +277,7 @@ model {
   if (likelihood) {
     profile("report lp") {
       real reporting_overdispersion = get_param(
-        param_id_reporting_overdispersion, params_fixed_lookup, params_variable_lookup, params_value,
-        params
+        param_id_reporting_overdispersion, param_values
       );
       report_lp(
         cases, case_times, obs_reports, reporting_overdispersion, model_type, obs_weight
@@ -306,9 +295,11 @@ generated quantities {
   vector[(estimate_r > 0 && use_pop > 0) ? ot_h : 0] R_adj;
 
   profile("generated quantities") {
+    vector[n_params] param_values = get_all_params(
+      params_fixed_lookup, params_variable_lookup, params_value, params
+    );
     real reporting_overdispersion = get_param(
-      param_id_reporting_overdispersion, params_fixed_lookup, params_variable_lookup, params_value,
-      params
+      param_id_reporting_overdispersion, param_values
     );
     {
       vector[delay_type_max[delay_id_generation_time] + 1]

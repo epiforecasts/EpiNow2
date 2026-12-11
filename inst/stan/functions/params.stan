@@ -64,29 +64,40 @@ vector get_param(int id,
 }
 
 /**
- * Get several parameter values from either fixed or variable parameters
+ * Get the values of all parameters, fixed or estimated
  *
- * @param ids Parameter IDs
  * @param params_fixed_lookup Array of fixed parameter lookup indices
  * @param params_variable_lookup Array of variable parameter lookup indices
  * @param params_value Vector of fixed parameter values
  * @param params Vector of variable parameter values
- * @return A vector with the value of each parameter in `ids`
+ * @return A vector with the value of each parameter, indexed by parameter ID
  *
  * @ingroup parameter_handlers
  */
-vector get_params(array[] int ids,
-                  array[] int params_fixed_lookup,
-                  array[] int params_variable_lookup,
-                  vector params_value, vector params) {
-  int n = num_elements(ids);
+vector get_all_params(array[] int params_fixed_lookup,
+                      array[] int params_variable_lookup,
+                      vector params_value, vector params) {
+  int n = num_elements(params_fixed_lookup);
   vector[n] values;
-  for (i in 1:n) {
-    values[i] = get_param(
-      ids[i], params_fixed_lookup, params_variable_lookup, params_value, params
+  for (id in 1:n) {
+    values[id] = get_param(
+      id, params_fixed_lookup, params_variable_lookup, params_value, params
     );
   }
   return values;
+}
+
+/**
+ * Get a parameter value from the values of all parameters
+ *
+ * @param id Parameter ID, 0 if the parameter is not used
+ * @param values Values of all parameters (see `get_all_params()`)
+ * @return The parameter value, or 0 if `id` is 0
+ *
+ * @ingroup parameter_handlers
+ */
+real get_param(int id, vector values) {
+  return id == 0 ? 0 : values[id];
 }
 
 /**
