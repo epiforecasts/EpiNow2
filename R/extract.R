@@ -265,7 +265,6 @@ extract_stan_samples <- function(stan_fit, pars = NULL, include = TRUE) {
     variable := sub("\\[.*$", "", variable)
   ]
   samples <- split(samples_df, by = "variable")
-  # one permutation for all variables keeps draws paired across parameters
   permutation <- sample(max(samples_df$.draw))
   samples <- map(samples, function(df) {
     df <- df[, new_draw := permutation[.draw]]
