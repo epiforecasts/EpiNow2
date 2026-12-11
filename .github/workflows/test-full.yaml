@@ -62,7 +62,9 @@ jobs:
         if: github.event_name != 'schedule' || steps.check_changes.outputs.changes != '0'
         with:
           dependencies: NA
+          # RcppEigen 0.5 breaks rstan compiles with AVX (stan-dev/rstan#1204)
           extra-packages: |
+            RcppEigen@0.3.4.0.2
             testthat
             future
             future.apply
