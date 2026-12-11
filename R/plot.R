@@ -140,7 +140,7 @@ plot_estimates <- function(estimate, reported, ylab, hline,
       grep("lower_", colnames(estimate), value = TRUE, fixed = TRUE),
       grep("upper_", colnames(estimate), value = TRUE, fixed = TRUE)
     )
-    cols <- setdiff(colnames(reported), c("date", "confirm", "breakpoint"))
+    cols <- setdiff(colnames(reported), c("date", "confirm", "breakpoint", "accumulate"))
 
     if (!all(is.na(reported$confirm))) {
       if (length(cols) > 1) {
