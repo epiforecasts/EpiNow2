@@ -22,6 +22,7 @@
 
 ## Package changes
 
+- The documentation of `max_execution_time` now says that without `future` the limit applies to all chains together rather than to each chain.
 - `delay_opts()` and `gt_opts()` no longer print the `sd()` message from distspec about uncertain parameters when given an unconstrained distribution with uncertain parameters.
 - `epinow()` and `regional_epinow()` now expect `target_date` to be a `<Date>` rather than a character string. Passing a character string still works but is deprecated and triggers a warning.
 - Moved the probability distribution interface (`Gamma()`, `LogNormal()`, `NonParametric()`, `discretise()`, `get_pmf()`, `convert_to_logmean()`, `convert_to_logsd()`, and related functions) to the standalone `distspec` package, which EpiNow2 now depends on. These functions are attached when EpiNow2 is loaded, so existing code continues to work unchanged. They are also re-exported from EpiNow2 (deprecated) so that the `EpiNow2::` form keeps resolving; the re-exports will be removed in a future release.
