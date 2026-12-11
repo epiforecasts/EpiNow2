@@ -47,6 +47,26 @@ extract_latent_state <- function(param, samples, dates) {
 }
 
 
+#' Extract breakpoint effects
+#'
+#' Breakpoint effects, including the steps set by `rw` in [rt_opts()], are
+#' the steps of the random walk on log Rt.
+#'
+#' @param samples Extracted stan model (using [rstan::extract()])
+#' @param data Stan data list.
+#' @return A `<data.table>` with columns: strat, sample, value, or `NULL` if
+#'   the model has no breakpoints.
+#' @keywords internal
+extract_breakpoints <- function(samples, data) {
+  if (!isTRUE(data$n_rw_knots > 0)) {
+    return(NULL)
+  }
+  breakpoints <- extract_latent_state(
+    "state_rw_steps", samples, seq_len(data$n_rw_knots)
+  )
+  breakpoints[, strat := date][, c("time", "date") := NULL]
+}
+
 #' Extract samples from all parameters
 #'
 #' @param samples Extracted stan model (using [rstan::extract()])
@@ -81,6 +101,9 @@ extract_parameters <- function(samples, args) {
     }
   }
 
+  # skip parameters reported as trajectories
+  trajectory_params <- trajectory_param_names(args)
+
   # Extract all columns
   samples_list <- lapply(seq_len(n_cols), function(i) {
     # Use named parameter if available, otherwise use indexed name
@@ -88,6 +111,9 @@ extract_parameters <- function(samples, args) {
       param_names[i]
     } else {
       paste0("params[", i, "]")
+    }
+    if (par_name %in% trajectory_params) {
+      return(NULL)
     }
 
     data.table(
