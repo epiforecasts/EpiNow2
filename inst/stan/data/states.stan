@@ -3,9 +3,6 @@
 int<lower = 0> n_states;
 array[n_states] int<lower = 1> state_param_id; // parameter id of each state
 array[n_states] int<lower = 0, upper = 1> state_link; // 0 = log, 1 = identity
-// 1 if the state is its one component: a Gaussian process on the level, with
-// an identity link and a level fixed at zero, over the whole trajectory
-array[n_states] int<lower = 0, upper = 1> state_direct;
 // 1 if the prior applies to the initial value, 0 if to the level
 array[n_states] int<lower = 0, upper = 1> state_prior_on;
 array[n_states] int<lower = 1> state_length; // trajectory length

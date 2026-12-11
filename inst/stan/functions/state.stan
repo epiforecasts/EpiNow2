@@ -226,7 +226,7 @@ vector spread_segs(vector x, array[] int seg, int start, int t) {
  * Trajectories of all states, stacked
  *
  * Each state is computed at its segments (see `state_at_segs()`) and spread
- * over its time points. A direct state is copied from its one component.
+ * over its time points.
  *
  * @param state_level Level of each state on the natural scale
  * @param comp_values Values of all components: the levels of all random walks
@@ -242,7 +242,6 @@ vector spread_segs(vector x, array[] int seg, int start, int t) {
  * @param state_seg_n Number of segments of each state
  * @param state_seg Segment of each time point, stacked by state
  * @param state_link Link of each state (0 = log, 1 = identity)
- * @param state_direct 1 if a state is direct, 0 if not
  * @return The trajectory of each state, stacked
  *
  * @ingroup estimates_smoothing
@@ -251,8 +250,7 @@ vector get_all_states(vector state_level, vector comp_values,
                       array[] int comp_seg_value, array[] int comp_diff,
                       vector seg_weight, array[] int state_length,
                       array[] int state_comp_n, array[] int state_seg_n,
-                      array[] int state_seg, array[] int state_link,
-                      array[] int state_direct) {
+                      array[] int state_seg, array[] int state_link) {
   vector[sum(state_length)] states;
   // entries of each stacked array before the current state
   int time_pos = 0; // trajectories and state_seg
@@ -263,20 +261,14 @@ vector get_all_states(vector state_level, vector comp_values,
     int t = state_length[s];
     int n_seg = state_seg_n[s];
     int n_comp = state_comp_n[s];
-    if (state_direct[s] == 1) {
-      states[(time_pos + 1):(time_pos + t)] = segment(
-        comp_values, comp_seg_value[value_pos + 1], t
-      );
-    } else {
-      vector[n_seg] x = state_at_segs(
-        state_level[s], state_link[s], comp_values, comp_seg_value, value_pos,
-        comp_diff[(comp_pos + 1):(comp_pos + n_comp)],
-        seg_weight[(seg_pos + 1):(seg_pos + n_seg)]
-      );
-      states[(time_pos + 1):(time_pos + t)] = spread_segs(
-        x, state_seg, time_pos, t
-      );
-    }
+    vector[n_seg] x = state_at_segs(
+      state_level[s], state_link[s], comp_values, comp_seg_value, value_pos,
+      comp_diff[(comp_pos + 1):(comp_pos + n_comp)],
+      seg_weight[(seg_pos + 1):(seg_pos + n_seg)]
+    );
+    states[(time_pos + 1):(time_pos + t)] = spread_segs(
+      x, state_seg, time_pos, t
+    );
     time_pos += t;
     seg_pos += n_seg;
     comp_pos += n_comp;

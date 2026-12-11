@@ -131,7 +131,7 @@ test_that("get_all_states sums components and centres differenced ones", {
     ),
     state_length = c(4L, 5L), state_comp_n = c(2L, 1L),
     state_seg_n = c(4L, 2L), state_seg = c(1:4, 1L, 1L, 2L, 2L, 2L),
-    state_link = c(0L, 0L), state_direct = c(0L, 0L)
+    state_link = c(0L, 0L)
   )
   rw <- c(0, 0, 0.3)
   expect_equal(
@@ -152,7 +152,7 @@ test_that("get_all_states adds random walks that step at different times", {
     comp_seg_value = c(1L, 2L, 2L, 3L, 3L, 4L), comp_diff = c(1L, 1L),
     seg_weight = centring_weights(4L, 3L, 3L, c(1L, 2L, 3L, 3L)),
     state_length = 4L, state_comp_n = 2L, state_seg_n = 3L,
-    state_seg = c(1L, 2L, 3L, 3L), state_link = 0L, state_direct = 0L
+    state_seg = c(1L, 2L, 3L, 3L), state_link = 0L
   )
   expect_equal(states, 2 * exp(a + b - mean(a[1:3]) - mean(b[1:3])))
 })
@@ -163,7 +163,7 @@ test_that("get_all_states holds a Gaussian process state beyond its window", {
     state_level = 1.5, comp_values = dev, comp_seg_value = 1:3,
     comp_diff = 0L, seg_weight = centring_weights(5L, 3L, 3L, c(1:3, 3L, 3L)),
     state_length = 5L, state_comp_n = 1L, state_seg_n = 3L,
-    state_seg = c(1:3, 3L, 3L), state_link = 0L, state_direct = 0L
+    state_seg = c(1:3, 3L, 3L), state_link = 0L
   )
   expect_equal(states, 1.5 * exp(dev[c(1:3, 3, 3)]))
 })
@@ -174,13 +174,14 @@ test_that("get_all_states adds the level on the identity scale", {
     state_level = 0.3, comp_values = dev, comp_seg_value = 1:3,
     comp_diff = 1L, seg_weight = centring_weights(3L, 2L, 3L, 1:3),
     state_length = 3L, state_comp_n = 1L, state_seg_n = 3L, state_seg = 1:3,
-    state_link = 1L, state_direct = 0L
+    state_link = 1L
   )
   expect_equal(states, 0.3 - mean(dev[1:2]) + dev)
 })
 
-test_that("get_all_states copies a direct state from its component", {
-  # a random walk state followed by a direct Gaussian process state
+test_that("get_all_states gives a zero-level identity state its component", {
+  # a random walk state followed by a Gaussian process around zero on the
+  # identity scale, as in back-calculation, which equals its deviations
   dev <- c(0.1, -0.2, 0.4)
   states <- get_all_states(
     state_level = c(2, 0), comp_values = c(0, 0.3, dev),
@@ -190,7 +191,7 @@ test_that("get_all_states copies a direct state from its component", {
     ),
     state_length = c(3L, 3L), state_comp_n = c(1L, 1L),
     state_seg_n = c(2L, 3L), state_seg = c(1L, 2L, 2L, 1:3),
-    state_link = c(0L, 1L), state_direct = c(0L, 1L)
+    state_link = c(0L, 1L)
   )
   rw <- c(0, 0.3, 0.3)
   expect_equal(states, c(2 * exp(rw - mean(rw[1:2])), dev))

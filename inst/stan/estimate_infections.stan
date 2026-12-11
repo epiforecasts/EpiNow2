@@ -130,7 +130,7 @@ transformed parameters {
       vector[sum(state_length)] states = get_all_states(
         state_level, append_row(rw_values, gp_values), comp_seg_value,
         comp_diff, state_seg_weight, state_length, state_comp_n, state_seg_n,
-        state_seg, state_link, state_direct
+        state_seg, state_link
       );
       state_init = state_initial_values(states, state_offset);
       if (estimate_r) {

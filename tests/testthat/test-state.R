@@ -85,20 +85,6 @@ test_that("create_stan_params emits the link of each state", {
   expect_identical(out$state_link, array(1L))
 })
 
-test_that("create_stan_params flags a state that is its component as it is", {
-  direct <- function(prior, link, diff = FALSE, future = "project") {
-    stan_params(state_params("R", new_state(
-      prior, link = link, components = list(gp(diff = diff)), future = future
-    )))$state_direct
-  }
-  expect_identical(direct(Fixed(0), "identity"), array(1L))
-  expect_identical(direct(Fixed(1), "log"), array(0L))
-  expect_identical(direct(Fixed(0.5), "identity"), array(0L))
-  expect_identical(direct(Fixed(0), "identity", diff = TRUE), array(0L))
-  expect_identical(direct(Fixed(0), "identity", future = "latest"), array(0L))
-  expect_identical(direct(Normal(0, 1), "identity"), array(0L))
-})
-
 test_that("create_stan_params emits a composed GP and random walk state", {
   out <- stan_params(state_params(
     "R", new_state(

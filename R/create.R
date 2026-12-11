@@ -1172,7 +1172,6 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     state_param_id = from_states("state_param_id"),
     state_link = from_states("state_link"),
     state_prior_on = from_states("state_prior_on"),
-    state_direct = from_states("state_direct"),
     state_length = from_states("state_length"),
     state_n_centre = from_states("state_n_centre"),
     state_comp_n = from_states("state_comp_n"),
@@ -1244,7 +1243,6 @@ state_data <- function(param, id, seeding_time, t, horizon) {
     state_param_id = id,
     state_link = as.integer(state$link == "identity"),
     state_prior_on = as.integer(state$prior_on == "initial"),
-    state_direct = as.integer(is_direct_state(state, span)),
     state_length = span$length,
     state_n_centre = span$n_centre,
     state_comp_n = length(state$components),
@@ -1356,26 +1354,6 @@ gp_component_data <- function(comp, segs, span, name) {
       make_param("rho", gp$ls, lower_bound = 0)
     )
   )
-}
-
-#' Test whether a state equals its single component
-#'
-#' A direct state is a single Gaussian process on the level itself, on the
-#' identity scale around zero, varying over the whole trajectory. The model
-#' copies it from the component without assembling it.
-#'
-#' @param state A `<state_spec>` (see [new_state()]).
-#' @param span The windows of the state (see [state_window()]).
-#' @return Logical.
-#' @keywords internal
-is_direct_state <- function(state, span) {
-  if (length(state$components) != 1 || state$link != "identity" ||
-        get_distribution(state$prior) != "fixed") {
-    return(FALSE)
-  }
-  comp <- state$components[[1]]
-  comp$type == "gp" && comp$diff == 0 && span$n_free == span$length &&
-    get_parameters(state$prior)$value == 0
 }
 
 #' Windows over which a state varies and is centred
