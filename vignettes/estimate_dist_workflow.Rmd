@@ -176,7 +176,7 @@ The range should cover plausible delays for the application without placing subs
 
 # Fitting the model
 
-We pass the linelist to `estimate_dist()`, extracting the priors from our `dist_spec`.
+We pass the linelist and our `dist_spec` to `estimate_dist()` as `prior`, which gives both the family and the priors.
 Internally the function converts dates to numeric intervals, then aggregates identical delay-censoring-truncation combinations and counts their occurrences.
 This reduces the number of likelihood evaluations, which speeds up fitting when many observations share the same structure.
 
@@ -184,8 +184,7 @@ This reduces the number of likelihood evaluations, which speeds up fitting when 
 ``` r
 result <- estimate_dist(
   linelist,
-  dist = "lognormal",
-  priors = get_parameters(prior_dist)
+  prior = prior_dist
 )
 ```
 

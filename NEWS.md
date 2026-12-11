@@ -4,6 +4,8 @@
 
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
+- `estimate_dist()` now takes the delay to estimate as an uncertain `<dist_spec>` in a new `prior` argument, for example `prior = LogNormal(mean = Normal(15.3, 1), sd = Normal(9.3, 0.7))`. The family is read from the object, its uncertain parameters are the priors, and its `max` is the maximum of the returned delay. A `<dist_spec>` with fixed parameters is an error. `dist`, `priors` and `max_value` are deprecated.
+
 ## Breaking changes
 
 - The boundary factor and number of basis functions of the approximate Gaussian process are now chosen by default from the lengthscale prior, following Riutort-Mayol et al. (2023), rather than fixed at `boundary_scale = 1.5` and `basis_prop = 0.2`. For the periodic kernel only the number of basis functions is chosen, as it has no boundary. The previous defaults approximated the default lengthscale prior poorly, particularly at the most recent time points. `estimate_infections()` now warns when the posterior lengthscale is outside the range the approximation represents accurately. Set `basis_prop` and `boundary_scale` in `gp_opts()` to restore the previous behaviour.
