@@ -40,6 +40,7 @@
 
 ## Bug fixes
 
+- A bug was fixed where `create_shifted_cases()` did not replace initial missing observations with zeroes.
 - A bug was fixed where `get_samples()` reported the reporting overdispersion of an `estimate_infections()` fit under the name `R0`.
 - A bug was fixed where `epinow()` accepted an existing file as `target_folder` and failed later while saving results.
 - A bug was fixed where breakpoints supplied in the data still changed Rt after the point from which `rt_opts(future = )` holds it constant. They are now ignored there, as they already were for a random walk set with `rw`.
