@@ -201,7 +201,7 @@ estimate_dist <- function(data,
     .check_prior(prior)
     dist <- prior$distribution
     priors <- prior$parameters
-    max_delay <- attr(prior, "max")
+    max_delay <- .prior_max(prior)
   }
   if (lifecycle::is_present(max_value)) {
     deprecate_warn(
@@ -686,4 +686,21 @@ estimate_dist <- function(data,
   new_dist_spec(
     params = params, max = max_value, distribution = dist
   )
+}
+
+#' Finite maximum of a prior `<dist_spec>`
+#'
+#' An unconstrained `<dist_spec>` has an infinite or missing maximum, which is
+#' returned as `NULL` so that the caller can fall back to the data.
+#'
+#' @param prior A `<dist_spec>`.
+#' @return A single finite number or `NULL`.
+#' @keywords internal
+#' @noRd
+.prior_max <- function(prior) {
+  max_delay <- attr(prior, "max")
+  if (is.null(max_delay) || !is.finite(max_delay)) {
+    return(NULL)
+  }
+  max_delay
 }

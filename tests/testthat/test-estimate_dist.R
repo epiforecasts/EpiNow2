@@ -734,3 +734,27 @@ test_that("estimate_delay correctly shows deprecation warning", {
     "deprecated"
   )
 })
+
+test_that(".prior_max treats an unconstrained prior as having no maximum", {
+  expect_null(.prior_max(LogNormal(
+    meanlog = Normal(2, 0.5), sdlog = Normal(1, 0.3)
+  )))
+  expect_null(.prior_max(structure(list(), max = Inf)))
+  expect_equal(.prior_max(structure(list(), max = 25)), 25)
+})
+
+test_that("the default prior gives the largest upper delay as the maximum", {
+  skip_if_not_installed("primarycensored")
+  skip_integration()
+
+  set.seed(12)
+  linelist <- generate_linelist(
+    n = 300, rdist = rgamma, shape = 5, rate = 1
+  )
+  result <- suppressWarnings(suppressMessages(estimate_dist(
+    linelist,
+    stan = stan_opts(samples = 200, chains = 1, warmup = 200, seed = 1)
+  )))
+  expect_true(is.finite(result$args$max_value))
+  expect_equal(result$args$max_value, max(result$args$delay_upper))
+})
