@@ -109,19 +109,18 @@ transformed parameters {
     // time-varying states: Rt, or the scaling of the shifted reported cases
     profile("states") {
       vector[n_states] state_level = param_values[state_param_id];
-      vector[n_gp_components] gp_alpha = param_values[gp_alpha_id];
-      vector[n_gp_components] gp_rho = param_values[gp_rho_id];
+      vector[n_rw_knots + n_rw_components] rw_values = rw_levels(
+        state_rw_steps, rw_knots_n
+      );
+      vector[sum(gp_n_free)] gp_values = gp_devs(
+        state_gp_eta, param_values[gp_alpha_id], param_values[gp_rho_id],
+        gp_basis, gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale,
+        gp_kernel, gp_nu
+      );
       vector[sum(state_total)] states = get_all_states(
-        state_level,
-        append_row(
-          rw_levels(state_rw_steps, rw_knots_n),
-          gp_devs(
-            state_gp_eta, gp_alpha, gp_rho, gp_basis, gp_n_free, gp_diff,
-            gp_n_coef, gp_M, gp_boundary_scale, gp_kernel, gp_nu
-          )
-        ),
-        comp_seg_value, comp_diff, state_seg_weight, state_total, state_comp_n,
-        state_seg_n, state_seg, state_link, state_direct
+        state_level, append_row(rw_values, gp_values), comp_seg_value,
+        comp_diff, state_seg_weight, state_total, state_comp_n, state_seg_n,
+        state_seg, state_link, state_direct
       );
       state_init = state_initial_values(states, state_offset);
       if (estimate_r) {
