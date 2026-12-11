@@ -61,7 +61,9 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: NA
+          # RcppEigen 0.5 breaks rstan compiles with AVX (stan-dev/rstan#1204)
           extra-packages: |
+            RcppEigen@0.3.4.0.2
             rmarkdown
             rcmdcheck
             any::cmdstanr
