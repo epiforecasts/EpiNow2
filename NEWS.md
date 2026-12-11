@@ -40,6 +40,7 @@
 
 ## Bug fixes
 
+- A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - A bug was fixed where `create_shifted_cases()` did not replace initial missing observations with zeroes.
 - A bug was fixed where `get_samples()` reported the reporting overdispersion of an `estimate_infections()` fit under the name `R0`.
 - A bug was fixed where `epinow()` accepted an existing file as `target_folder` and failed later while saving results.
