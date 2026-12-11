@@ -1,4 +1,23 @@
 /**
+ * Prior of the random walk steps
+ *
+ * @param steps Random walk steps of all components, stacked
+ * @param rw_sd Step standard deviation of each random walk
+ * @param rw_n_steps Number of steps of each random walk
+ *
+ * @ingroup estimates_smoothing
+ */
+void rw_steps_lp(vector steps, vector rw_sd, array[] int rw_n_steps) {
+  int pos = 0;
+  for (p in 1:num_elements(rw_n_steps)) {
+    if (rw_n_steps[p] > 0) {
+      segment(steps, pos + 1, rw_n_steps[p]) ~ normal(0, rw_sd[p]);
+    }
+    pos += rw_n_steps[p];
+  }
+}
+
+/**
  * Priors on the initial values of states
  *
  * For each state with its prior on the initial value, applies the prior of the
