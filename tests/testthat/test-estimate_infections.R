@@ -780,7 +780,7 @@ state_components <- function(data, param) {
     prior_on = as.integer(data$state_prior_on[s]),
     # time points after the end of the data over which the state varies
     future = as.integer(
-      data$state_n_free[s] - data$state_total[s] + data$horizon
+      data$state_n_free[s] - data$state_length[s] + data$horizon
     ),
     type = as.integer(data$comp_type[comps]),
     diff = as.integer(data$comp_diff[comps])

@@ -17,7 +17,7 @@ horizon.}
 forecast horizon, used to set the windows of time-varying states.}
 }
 \value{
-A list with \code{total}, the trajectory length; \code{n_free}, the number
+A list with \code{length}, the trajectory length; \code{n_free}, the number
 of time points before the state holds its last value; and \code{n_centre},
 the number over which differenced components are centred (the observed
 window, or \code{n_free} if shorter).

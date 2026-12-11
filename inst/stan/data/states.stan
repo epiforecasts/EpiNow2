@@ -8,7 +8,7 @@ array[n_states] int<lower = 0, upper = 1> state_link; // 0 = log, 1 = identity
 array[n_states] int<lower = 0, upper = 1> state_direct;
 // 1 if the prior applies to the initial value, 0 if to the level
 array[n_states] int<lower = 0, upper = 1> state_prior_on;
-array[n_states] int<lower = 1> state_total; // trajectory length
+array[n_states] int<lower = 1> state_length; // trajectory length
 // time points over which components on first differences are centred
 array[n_states] int<lower = 1> state_n_centre;
 array[n_states] int<lower = 0> state_comp_n; // number of components
@@ -16,7 +16,7 @@ array[n_states] int<lower = 0> state_comp_n; // number of components
 // constant: one per free time point with a Gaussian process, otherwise one
 // per interval between random walk knots. The last one extends to the end.
 array[n_states] int<lower = 1> state_seg_n; // number of segments
-array[sum(state_total)] int<lower = 1> state_seg; // segment of each time point
+array[sum(state_length)] int<lower = 1> state_seg; // segment of each time point
 
 // components of all states, ordered by state
 int<lower = 0> n_components;

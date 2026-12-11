@@ -1171,7 +1171,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
     state_link = from_states("state_link"),
     state_prior_on = from_states("state_prior_on"),
     state_direct = from_states("state_direct"),
-    state_total = from_states("state_total"),
+    state_length = from_states("state_length"),
     state_n_free = from_states("state_n_free"),
     state_n_centre = from_states("state_n_centre"),
     state_comp_n = from_states("state_comp_n"),
@@ -1246,7 +1246,7 @@ state_data <- function(param, id, seeding_time, t, horizon) {
     state_link = as.integer(state$link == "identity"),
     state_prior_on = as.integer(state$prior_on == "initial"),
     state_direct = as.integer(is_direct_state(state, span)),
-    state_total = span$total,
+    state_length = span$length,
     state_n_free = span$n_free,
     state_n_centre = span$n_centre,
     state_comp_n = length(state$components),
@@ -1375,7 +1375,7 @@ is_direct_state <- function(state, span) {
     return(FALSE)
   }
   comp <- state$components[[1]]
-  comp$type == "gp" && comp$diff == 0 && span$n_free == span$total &&
+  comp$type == "gp" && comp$diff == 0 && span$n_free == span$length &&
     get_parameters(state$prior)$value == 0
 }
 
@@ -1386,22 +1386,22 @@ is_direct_state <- function(state, span) {
 #'   (as latent infections do) or only the observed period and forecast
 #'   horizon.
 #' @inheritParams create_stan_params
-#' @return A list with `total`, the trajectory length; `n_free`, the number
+#' @return A list with `length`, the trajectory length; `n_free`, the number
 #'   of time points before the state holds its last value; and `n_centre`,
 #'   the number over which differenced components are centred (the observed
 #'   window, or `n_free` if shorter).
 #' @keywords internal
 state_window <- function(future, spans_seeding, seeding_time, t, horizon) {
-  total <- if (spans_seeding) t else t - seeding_time
+  len <- if (spans_seeding) t else t - seeding_time
   future_rt <- create_future_rt(future, delay = seeding_time)
   n_free <- if (future_rt$fixed) {
-    min(total, max(1, total - horizon + future_rt$from))
+    min(len, max(1, len - horizon + future_rt$from))
   } else {
-    total
+    len
   }
   list(
-    total = as.integer(total), n_free = as.integer(n_free),
-    n_centre = as.integer(min(total - horizon, n_free))
+    length = as.integer(len), n_free = as.integer(n_free),
+    n_centre = as.integer(min(len - horizon, n_free))
   )
 }
 
@@ -1427,7 +1427,7 @@ state_segments <- function(components, span) {
   }
   list(
     start = as.integer(seg_start),
-    seg = findInterval(seq_len(span$total), seg_start)
+    seg = findInterval(seq_len(span$length), seg_start)
   )
 }
 

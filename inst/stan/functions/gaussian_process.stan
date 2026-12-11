@@ -230,7 +230,7 @@ vector gp_spectral_density(int M, real L, real alpha, real rho, int type,
  *
  * @ingroup estimates_smoothing
  */
-int gp_noise_points(int n_free, int diff) {
+int gp_n_points(int n_free, int diff) {
   return diff == 1 ? n_free - 1 : n_free;
 }
 
@@ -273,7 +273,7 @@ array[] int gp_coefficients(array[] int gp_kernel, array[] int gp_M) {
  */
 matrix gp_dev_basis(int n_free, int diff, int M, real L, int is_periodic,
                     real w0) {
-  int n_points = gp_noise_points(n_free, diff);
+  int n_points = gp_n_points(n_free, diff);
   matrix[n_points, is_periodic ? 2 * M : M] phi = setup_gp(
     M, L, n_points, is_periodic, w0
   );
@@ -364,7 +364,7 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
   int pos = 0;
   for (p in 1:n_gp) {
     real ls = rescale_gp_lengthscale(
-      rho[p], gp_noise_points(gp_n_free[p], gp_diff[p])
+      rho[p], gp_n_points(gp_n_free[p], gp_diff[p])
     );
     spd[(pos + 1):(pos + gp_n_coef[p])] = gp_spectral_density(
       gp_M[p], gp_boundary_scale[p], alpha[p], ls, gp_kernel[p], gp_nu[p]

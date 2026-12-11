@@ -7,9 +7,9 @@ test_that("rw_levels stacks each walk's levels from zero", {
   expect_equal(rw_levels(numeric(0), 0L), 0)
 })
 
-test_that("gp_noise_points has one fewer point for a differenced GP", {
-  expect_equal(gp_noise_points(10, 0), 10)
-  expect_equal(gp_noise_points(10, 1), 9)
+test_that("gp_n_points has one fewer point for a differenced GP", {
+  expect_equal(gp_n_points(10, 0), 10)
+  expect_equal(gp_n_points(10, 1), 9)
 })
 
 test_that("seg_values reads consecutive positions as a slice", {
@@ -109,7 +109,7 @@ test_that("centring_weights spread the centring window over the segments", {
   # them, and a Gaussian process with a segment per free time point centred
   # over 3
   weights <- centring_weights(
-    state_total = c(7L, 6L), state_n_centre = c(5L, 3L),
+    state_length = c(7L, 6L), state_n_centre = c(5L, 3L),
     state_seg_n = c(3L, 4L),
     state_seg = c(1L, 1L, 2L, 2L, 3L, 3L, 3L, 1:4, 4L, 4L)
   )
@@ -129,7 +129,7 @@ test_that("get_all_states sums components and centres differenced ones", {
     seg_weight = centring_weights(
       c(4L, 5L), c(3L, 3L), c(4L, 2L), c(1:4, 1L, 1L, 2L, 2L, 2L)
     ),
-    state_total = c(4L, 5L), state_comp_n = c(2L, 1L),
+    state_length = c(4L, 5L), state_comp_n = c(2L, 1L),
     state_seg_n = c(4L, 2L), state_seg = c(1:4, 1L, 1L, 2L, 2L, 2L),
     state_link = c(0L, 0L), state_direct = c(0L, 0L)
   )
@@ -151,7 +151,7 @@ test_that("get_all_states adds random walks that step at different times", {
     state_level = 2, comp_values = c(0, 0.2, 0, -0.1),
     comp_seg_value = c(1L, 2L, 2L, 3L, 3L, 4L), comp_diff = c(1L, 1L),
     seg_weight = centring_weights(4L, 3L, 3L, c(1L, 2L, 3L, 3L)),
-    state_total = 4L, state_comp_n = 2L, state_seg_n = 3L,
+    state_length = 4L, state_comp_n = 2L, state_seg_n = 3L,
     state_seg = c(1L, 2L, 3L, 3L), state_link = 0L, state_direct = 0L
   )
   expect_equal(states, 2 * exp(a + b - mean(a[1:3]) - mean(b[1:3])))
@@ -162,7 +162,7 @@ test_that("get_all_states holds a Gaussian process state beyond its window", {
   states <- get_all_states(
     state_level = 1.5, comp_values = dev, comp_seg_value = 1:3,
     comp_diff = 0L, seg_weight = centring_weights(5L, 3L, 3L, c(1:3, 3L, 3L)),
-    state_total = 5L, state_comp_n = 1L, state_seg_n = 3L,
+    state_length = 5L, state_comp_n = 1L, state_seg_n = 3L,
     state_seg = c(1:3, 3L, 3L), state_link = 0L, state_direct = 0L
   )
   expect_equal(states, 1.5 * exp(dev[c(1:3, 3, 3)]))
@@ -173,7 +173,7 @@ test_that("get_all_states adds the level on the identity scale", {
   states <- get_all_states(
     state_level = 0.3, comp_values = dev, comp_seg_value = 1:3,
     comp_diff = 1L, seg_weight = centring_weights(3L, 2L, 3L, 1:3),
-    state_total = 3L, state_comp_n = 1L, state_seg_n = 3L, state_seg = 1:3,
+    state_length = 3L, state_comp_n = 1L, state_seg_n = 3L, state_seg = 1:3,
     state_link = 1L, state_direct = 0L
   )
   expect_equal(states, 0.3 - mean(dev[1:2]) + dev)
@@ -188,7 +188,7 @@ test_that("get_all_states copies a direct state from its component", {
     seg_weight = centring_weights(
       c(3L, 3L), c(2L, 3L), c(2L, 3L), c(1L, 2L, 2L, 1:3)
     ),
-    state_total = c(3L, 3L), state_comp_n = c(1L, 1L),
+    state_length = c(3L, 3L), state_comp_n = c(1L, 1L),
     state_seg_n = c(2L, 3L), state_seg = c(1L, 2L, 2L, 1:3),
     state_link = c(0L, 1L), state_direct = c(0L, 1L)
   )

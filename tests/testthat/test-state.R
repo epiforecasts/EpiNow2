@@ -127,7 +127,7 @@ test_that("create_stan_params sets the windows from the future setting", {
       LogNormal(mean = 1, sd = 0.5), components = list(gp(diff = TRUE)),
       future = future
     )))
-    c(out$state_total, out$state_n_free, out$state_n_centre)
+    c(out$state_length, out$state_n_free, out$state_n_centre)
   }
   # 37 days after seeding, of which 30 observed
   expect_identical(window("latest"), c(37L, 30L, 30L))
@@ -195,7 +195,7 @@ test_that("create_stan_params is a no-op without states", {
 })
 
 test_that("state_segments splits a state where it is constant", {
-  span <- list(total = 8L, n_free = 6L, n_centre = 6L)
+  span <- list(length = 8L, n_free = 6L, n_centre = 6L)
   rw_only <- state_segments(list(rw_component(c(3L, 5L, 7L))), span)
   expect_identical(rw_only$start, c(1L, 3L, 5L))
   expect_identical(rw_only$seg, c(1L, 1L, 2L, 2L, 3L, 3L, 3L, 3L))

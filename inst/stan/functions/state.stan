@@ -43,7 +43,7 @@ array[] int ragged_offsets(array[] int sizes) {
  * the segment, so that the centring mean of a component is a weighted sum of
  * its values at the segments.
  *
- * @param state_total Trajectory length of each state
+ * @param state_length Trajectory length of each state
  * @param state_n_centre Centring window of each state
  * @param state_seg_n Number of segments of each state
  * @param state_seg Segment of each time point, stacked by state
@@ -51,16 +51,16 @@ array[] int ragged_offsets(array[] int sizes) {
  *
  * @ingroup estimates_smoothing
  */
-vector centring_weights(array[] int state_total, array[] int state_n_centre,
+vector centring_weights(array[] int state_length, array[] int state_n_centre,
                         array[] int state_seg_n, array[] int state_seg) {
   vector[sum(state_seg_n)] weight = rep_vector(0, sum(state_seg_n));
   int time_pos = 0;
   int seg_pos = 0;
-  for (s in 1:num_elements(state_total)) {
+  for (s in 1:num_elements(state_length)) {
     for (i in 1:state_n_centre[s]) {
       weight[seg_pos + state_seg[time_pos + i]] += 1.0 / state_n_centre[s];
     }
-    time_pos += state_total[s];
+    time_pos += state_length[s];
     seg_pos += state_seg_n[s];
   }
   return weight;
@@ -227,7 +227,7 @@ vector spread_segs(vector x, array[] int seg, int start, int t) {
  * @param comp_diff 1 if a component acts on first differences
  * @param seg_weight Centring weight of each segment (see
  *   `centring_weights()`)
- * @param state_total Trajectory length of each state
+ * @param state_length Trajectory length of each state
  * @param state_comp_n Number of components of each state
  * @param state_seg_n Number of segments of each state
  * @param state_seg Segment of each time point, stacked by state
@@ -239,18 +239,18 @@ vector spread_segs(vector x, array[] int seg, int start, int t) {
  */
 vector get_all_states(vector state_level, vector comp_values,
                       array[] int comp_seg_value, array[] int comp_diff,
-                      vector seg_weight, array[] int state_total,
+                      vector seg_weight, array[] int state_length,
                       array[] int state_comp_n, array[] int state_seg_n,
                       array[] int state_seg, array[] int state_link,
                       array[] int state_direct) {
-  vector[sum(state_total)] states;
+  vector[sum(state_length)] states;
   // entries of each stacked array before the current state
   int time_pos = 0; // trajectories and state_seg
   int seg_pos = 0; // seg_weight
   int comp_pos = 0; // comp_diff
   int value_pos = 0; // comp_seg_value
-  for (s in 1:num_elements(state_total)) {
-    int t = state_total[s];
+  for (s in 1:num_elements(state_length)) {
+    int t = state_length[s];
     int n_seg = state_seg_n[s];
     int n_comp = state_comp_n[s];
     if (state_direct[s] == 1) {
