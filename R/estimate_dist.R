@@ -35,7 +35,7 @@
 #'   normal, exponential or Weibull distribution.
 #'   Parameters given as other summaries, such as `mean` and `sd`, are
 #'   converted to the natural parameters when the `<dist_spec>` is built.
-#'   Every parameter must be uncertain, and the `max` of the `<dist_spec>`
+#'   Every parameter must be uncertain. The `max` of the `<dist_spec>`
 #'   is the maximum of the returned delay.
 #'
 #' @param dist `r lifecycle::badge("deprecated")` Use `prior` instead.
