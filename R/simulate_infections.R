@@ -386,8 +386,8 @@ forecast_infections <- function(estimates,
     if (inherits(R, "data.frame")) {
       R <- as.data.table(R)
       R <- R[, .(date, sample, value)]
-      if (anyDuplicated(R[, .(date, sample)]) ||
-        nrow(R) != length(unique(R$date)) * length(unique(R$sample))) {
+      n_cells <- length(unique(R$date)) * length(unique(R$sample))
+      if (anyDuplicated(R[, .(date, sample)]) || nrow(R) != n_cells) {
         cli_abort(
           c(
             "!" = "{.arg R} must have exactly one value for each combination
