@@ -41,7 +41,8 @@ normal, exponential or Weibull distribution.
 Parameters given as other summaries, such as \code{mean} and \code{sd}, are
 converted to the natural parameters when the \verb{<dist_spec>} is built.
 Every parameter must be uncertain. The \code{max} of the \verb{<dist_spec>}
-is the maximum of the returned delay.}
+is the maximum of the returned delay.
+It cannot be combined with \code{dist} or \code{priors}.}
 
 \item{dist}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use \code{prior} instead.
 Character string, the family to fit, with its default priors.}
