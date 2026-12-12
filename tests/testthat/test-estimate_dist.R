@@ -662,6 +662,26 @@ test_that("deprecated dist and priors still validate their input", {
   ))
 })
 
+test_that("prior cannot be combined with deprecated arguments", {
+  linelist <- data.frame(
+    pdate_lwr = as.Date("2023-01-01") + 0:4,
+    sdate_lwr = as.Date("2023-01-01") + 5:9
+  )
+  gamma_prior <- Gamma(shape = Normal(2, 2), rate = Normal(0.5, 0.5))
+  expect_error(
+    estimate_dist(linelist, prior = gamma_prior, dist = "normal"),
+    "cannot be combined"
+  )
+  lifecycle::expect_deprecated(expect_error(
+    estimate_dist(
+      linelist,
+      prior = Gamma(shape = Normal(2, 2), rate = Normal(0.5, 0.5), max = 30),
+      max_value = 20
+    ),
+    "cannot be combined"
+  ))
+})
+
 test_that("the family, priors and maximum are read from the prior", {
   skip_if_not_installed("primarycensored")
   skip_integration()

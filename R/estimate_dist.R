@@ -37,6 +37,7 @@
 #'   converted to the natural parameters when the `<dist_spec>` is built.
 #'   Every parameter must be uncertain. The `max` of the `<dist_spec>`
 #'   is the maximum of the returned delay.
+#'   It cannot be combined with `dist` or `priors`.
 #'
 #' @param dist `r lifecycle::badge("deprecated")` Use `prior` instead.
 #'   Character string, the family to fit, with its default priors.
@@ -183,6 +184,12 @@ estimate_dist <- function(data,
                           verbose = FALSE) {
   # Validate inputs
   if (lifecycle::is_present(dist) || lifecycle::is_present(priors)) {
+    if (!missing(prior)) {
+      cli_abort(c(
+        "x" = "`prior` cannot be combined with `dist` or `priors`.",
+        "i" = "Use `prior` alone: it sets the family and the priors."
+      ))
+    }
     deprecate_warn(
       "1.10.0",
       "estimate_dist(dist)",
@@ -209,6 +216,12 @@ estimate_dist <- function(data,
       "estimate_dist(max_value)",
       details = "Set `max` on the `prior` <dist_spec> instead."
     )
+    if (!is.null(max_delay)) {
+      cli_abort(c(
+        "x" = "`max_value` cannot be combined with a `prior` that has a `max`.",
+        "i" = "Set the maximum on `prior` only."
+      ))
+    }
     max_delay <- max_value
   }
   dist_id <- .get_dist_id(dist)
