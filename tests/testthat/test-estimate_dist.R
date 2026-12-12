@@ -40,7 +40,7 @@ test_that("correctly recovers normal parameters with date input", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "normal",
+    prior = Normal(mean = Normal(5, 5), sd = Normal(1, 1)),
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
   )))
@@ -68,7 +68,7 @@ test_that("correctly recovers exponential parameters with date input", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "exp",
+    prior = Exponential(rate = Normal(0.5, 0.5)),
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
   )))
@@ -95,7 +95,7 @@ test_that("correctly recovers weibull parameters with date input", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "weibull",
+    prior = Weibull(shape = Normal(2, 2), scale = Normal(5, 5)),
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
   )))
@@ -126,7 +126,6 @@ test_that("correctly weights observations with the n column", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "lognormal",
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
   )))
@@ -157,7 +156,6 @@ test_that("correctly handles obs_time_threshold", {
   # Max delay is around 15-20, so threshold is ~22. D=60 is > 22.
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "lognormal",
     obs_time_threshold = 1.1,
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
@@ -187,7 +185,6 @@ test_that("correctly recovers lognormal parameters with date input", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "lognormal",
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
   )))
@@ -244,7 +241,7 @@ test_that("correctly recovers gamma parameters with date input", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "gamma",
+    prior = Gamma(shape = Normal(2, 2), rate = Normal(0.5, 0.5)),
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
   )))
@@ -281,7 +278,7 @@ test_that("correctly recovers gamma parameters with expgrowth primary", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "gamma",
+    prior = Gamma(shape = Normal(2, 2), rate = Normal(0.5, 0.5)),
     primary = "expgrowth",
     primary_params = true_r,
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
@@ -341,7 +338,6 @@ test_that("correctly handles varying censoring windows", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "lognormal",
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
     verbose = FALSE
   )))
@@ -362,7 +358,7 @@ test_that("errors for numeric vector input", {
   delays <- as.integer(rlnorm(50, log(3), 0.3))
 
   expect_error(
-    estimate_dist(delays, dist = "lognormal"),
+    estimate_dist(delays),
     "data.frame"
   )
 })
@@ -384,7 +380,6 @@ test_that("correctly recovers parameters with expgrowth primary", {
 
   result <- suppressWarnings(suppressMessages(estimate_dist(
     linelist,
-    dist = "lognormal",
     primary = "expgrowth",
     primary_params = true_r,
     stan = stan_opts(samples = 1000, chains = 2, seed = 12345),
@@ -511,7 +506,7 @@ test_that("errors for missing required columns", {
   )
 
   expect_error(
-    estimate_dist(bad_df, dist = "lognormal"),
+    estimate_dist(bad_df),
     "must have columns"
   )
 })
@@ -525,7 +520,7 @@ test_that("errors for negative delays", {
   )
 
   expect_error(
-    estimate_dist(linelist, dist = "lognormal"),
+    estimate_dist(linelist),
     "negative delay"
   )
 })
@@ -539,7 +534,7 @@ test_that("errors when obs_date is earlier than sdate_upr", {
   )
 
   expect_error(
-    estimate_dist(linelist, dist = "lognormal"),
+    estimate_dist(linelist),
     "obs_date.*earlier than sdate_upr"
   )
 })
@@ -554,8 +549,7 @@ test_that("errors for expgrowth without primary_params", {
   expect_error(
     estimate_dist(
       linelist,
-      dist = "lognormal",
-      primary = "expgrowth"
+        primary = "expgrowth"
     ),
     "primary_params must be a single numeric value"
   )
@@ -577,8 +571,7 @@ test_that("warns when all observed delays are identical", {
     tryCatch(
       suppressMessages(estimate_dist(
         linelist,
-        dist = "lognormal",
-        stan = stan_opts(samples = 1, chains = 1, warmup = 1, seed = 1)
+            stan = stan_opts(samples = 1, chains = 1, warmup = 1, seed = 1)
       )),
       error = function(e) NULL
     ),
@@ -600,23 +593,9 @@ test_that("correctly handles constant delays without non-finite init", {
   expect_no_error(
     suppressWarnings(suppressMessages(estimate_dist(
       linelist,
-      dist = "lognormal",
-      stan = stan_opts(samples = 100, chains = 1, warmup = 100, seed = 12345),
+        stan = stan_opts(samples = 100, chains = 1, warmup = 100, seed = 12345),
       verbose = FALSE
     )))
-  )
-})
-
-test_that("errors for unsupported distribution", {
-  origin <- as.Date("2023-01-01")
-  linelist <- data.frame(
-    pdate_lwr = origin + 0:4,
-    sdate_lwr = origin + 5:9
-  )
-
-  expect_error(
-    estimate_dist(linelist, dist = "cauchy"),
-    "Unsupported distribution"
   )
 })
 
@@ -633,21 +612,119 @@ test_that("errors for unsupported primary distribution", {
   )
 })
 
-test_that("errors for invalid prior names", {
-  origin <- as.Date("2023-01-01")
+test_that("errors for a prior that is not an uncertain dist_spec", {
   linelist <- data.frame(
-    pdate_lwr = origin + 0:4,
-    sdate_lwr = origin + 5:9
+    pdate_lwr = as.Date("2023-01-01") + 0:4,
+    sdate_lwr = as.Date("2023-01-01") + 5:9
   )
 
   expect_error(
+    estimate_dist(linelist, prior = LogNormal(meanlog = 1, sdlog = 0.5)),
+    "fixed parameters: meanlog, sdlog"
+  )
+  expect_error(
+    estimate_dist(
+      linelist,
+      prior = LogNormal(meanlog = Normal(1, 1), sdlog = 0.5)
+    ),
+    "fixed parameters: sdlog"
+  )
+  expect_error(estimate_dist(linelist, prior = "lognormal"), "dist_spec")
+  expect_error(
+    estimate_dist(
+      linelist,
+      prior = c(
+        LogNormal(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5)),
+        Gamma(shape = Normal(2, 2), rate = Normal(0.5, 0.5))
+      )
+    ),
+    "single parametric"
+  )
+})
+
+test_that("deprecated dist and priors still validate their input", {
+  linelist <- data.frame(
+    pdate_lwr = as.Date("2023-01-01") + 0:4,
+    sdate_lwr = as.Date("2023-01-01") + 5:9
+  )
+
+  lifecycle::expect_deprecated(expect_error(
+    estimate_dist(linelist, dist = "cauchy"),
+    "Unsupported distribution"
+  ))
+  lifecycle::expect_deprecated(expect_error(
     estimate_dist(
       linelist,
       dist = "lognormal",
       priors = list(mu = Normal(1, 1), sigma = Normal(0.5, 0.5))
     ),
     "Invalid prior names"
+  ))
+})
+
+test_that("prior cannot be combined with deprecated arguments", {
+  linelist <- data.frame(
+    pdate_lwr = as.Date("2023-01-01") + 0:4,
+    sdate_lwr = as.Date("2023-01-01") + 5:9
   )
+  gamma_prior <- Gamma(shape = Normal(2, 2), rate = Normal(0.5, 0.5))
+  expect_error(
+    estimate_dist(linelist, prior = gamma_prior, dist = "normal"),
+    "cannot be combined"
+  )
+  lifecycle::expect_deprecated(expect_error(
+    estimate_dist(
+      linelist,
+      prior = Gamma(shape = Normal(2, 2), rate = Normal(0.5, 0.5), max = 30),
+      max_value = 20
+    ),
+    "cannot be combined"
+  ))
+})
+
+test_that("the family, priors and maximum are read from the prior", {
+  skip_if_not_installed("primarycensored")
+  skip_integration()
+
+  set.seed(11)
+  linelist <- generate_linelist(
+    n = 300, rdist = rgamma, shape = 5, rate = 1
+  )
+  prior <- suppressWarnings(Gamma(
+    mean = Normal(5, 1), sd = Normal(2, 0.5), max = 25
+  ))
+  result <- suppressWarnings(suppressMessages(estimate_dist(
+    linelist,
+    prior = prior,
+    stan = stan_opts(samples = 200, chains = 1, warmup = 200, seed = 1)
+  )))
+
+  expect_equal(result$args$dist, "gamma")
+  expect_equal(result$args$max_value, 25)
+  expect_equal(
+    as.numeric(result$args$prior_dist_params),
+    as.numeric(unlist(lapply(prior$parameters, get_parameters)))
+  )
+  expect_equal(get_parameters(result)$delay$distribution, "gamma")
+})
+
+test_that("deprecated dist, priors and max_value still fit", {
+  skip_if_not_installed("primarycensored")
+  skip_integration()
+
+  set.seed(12)
+  linelist <- generate_linelist(
+    n = 200, rdist = rlnorm, meanlog = log(5), sdlog = 0.5
+  )
+  result <- suppressWarnings(suppressMessages(estimate_dist(
+    linelist,
+    dist = "lognormal",
+    priors = list(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5)),
+    max_value = 20,
+    stan = stan_opts(samples = 100, chains = 1, warmup = 100, seed = 1)
+  )))
+  expect_equal(result$args$max_value, 20)
+  expect_equal(get_parameters(result)$delay$distribution, "lognormal")
 })
 
 test_that("negative delays error via prepare_linelist_data", {
@@ -676,4 +753,28 @@ test_that("estimate_delay correctly shows deprecation warning", {
     ),
     "deprecated"
   )
+})
+
+test_that(".prior_max treats an unconstrained prior as having no maximum", {
+  expect_null(.prior_max(LogNormal(
+    meanlog = Normal(2, 0.5), sdlog = Normal(1, 0.3)
+  )))
+  expect_null(.prior_max(structure(list(), max = Inf)))
+  expect_equal(.prior_max(structure(list(), max = 25)), 25)
+})
+
+test_that("the default prior gives the largest upper delay as the maximum", {
+  skip_if_not_installed("primarycensored")
+  skip_integration()
+
+  set.seed(12)
+  linelist <- generate_linelist(
+    n = 300, rdist = rgamma, shape = 5, rate = 1
+  )
+  result <- suppressWarnings(suppressMessages(estimate_dist(
+    linelist,
+    stan = stan_opts(samples = 200, chains = 1, warmup = 200, seed = 1)
+  )))
+  expect_true(is.finite(result$args$max_value))
+  expect_equal(result$args$max_value, max(result$args$delay_upper))
 })

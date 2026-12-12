@@ -27,23 +27,24 @@
 #'     (default: `max(sdate_upr)`)
 #'   - `n` (optional): observation count/weight (default: 1)
 #'
-#' @param dist Character string, which distribution to fit.
-#'   One of `"lognormal"` (default), `"gamma"`, `"normal"`,
-#'   `"exp"`, or `"weibull"`.
+#' @param prior An uncertain `<dist_spec>` of the delay to estimate, in
+#'   which the distribution of each natural parameter is its prior, for
+#'   example `LogNormal(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5))`
+#'   (the default).
+#'   The family is read from the object and may be a lognormal, gamma,
+#'   normal, exponential or Weibull distribution.
+#'   Parameters given as other summaries, such as `mean` and `sd`, are
+#'   converted to the natural parameters when the `<dist_spec>` is built.
+#'   Every parameter must be uncertain. The `max` of the `<dist_spec>`
+#'   is the maximum of the returned delay.
+#'   It cannot be combined with `dist` or `priors`.
 #'
-#' @param priors A list of `<dist_spec>` objects specifying priors
-#'   for the distribution parameters.
-#'   Names must match the parameters of the chosen distribution.
-#'   Defaults depend on `dist`:
-#'   - lognormal:
-#'     `list(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5))`
-#'   - gamma:
-#'     `list(shape = Normal(2, 2), rate = Normal(0.5, 0.5))`
-#'   - normal:
-#'     `list(mean = Normal(5, 5), sd = Normal(1, 1))`
-#'   - exp: `list(rate = Normal(0.5, 0.5))`
-#'   - weibull:
-#'     `list(shape = Normal(2, 2), scale = Normal(5, 5))`
+#' @param dist `r lifecycle::badge("deprecated")` Use `prior` instead.
+#'   Character string, the family to fit, with its default priors.
+#'
+#' @param priors `r lifecycle::badge("deprecated")` Use `prior` instead.
+#'   A named list of `<dist_spec>` priors for the natural parameters of
+#'   `dist`.
 #'
 #' @param primary Character string specifying the primary event
 #'   distribution. One of:
@@ -59,8 +60,9 @@
 #'   The growth rate is passed as fixed data to Stan, not
 #'   estimated.
 #'
-#' @param max_value Numeric, maximum delay value for PMF.
-#'   If not provided, inferred from data.
+#' @param max_value `r lifecycle::badge("deprecated")` Use the `max` of
+#'   `prior` instead.
+#'   If neither is given, the maximum upper delay bound in the data is used.
 #'
 #' @param obs_time_threshold Numeric, multiplier for the
 #'   obs-time-to-Inf heuristic. Observations where
@@ -161,43 +163,69 @@
 #'     sdate_lwr = pdate_lwr + delays_sim,
 #'     obs_date = pdate_lwr + D
 #'   )
-#'   result <- estimate_dist(linelist, dist = "lognormal")
+#'   result <- estimate_dist(
+#'     linelist,
+#'     prior = LogNormal(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5))
+#'   )
 #' }
 #' }
 estimate_dist <- function(data,
-                          dist = "lognormal",
-                          priors = switch(dist,
-                            "lognormal" = list(
-                              meanlog = Normal(1, 1),
-                              sdlog = Normal(0.5, 0.5)
-                            ),
-                            "gamma" = list(
-                              shape = Normal(2, 2),
-                              rate = Normal(0.5, 0.5)
-                            ),
-                            "normal" = list(
-                              mean = Normal(5, 5),
-                              sd = Normal(1, 1)
-                            ),
-                            "exp" = list(
-                              rate = Normal(0.5, 0.5)
-                            ),
-                            "weibull" = list(
-                              shape = Normal(2, 2),
-                              scale = Normal(5, 5)
-                            )
+                          prior = LogNormal(
+                            meanlog = Normal(1, 1),
+                            sdlog = Normal(0.5, 0.5)
                           ),
+                          dist = lifecycle::deprecated(),
+                          priors = lifecycle::deprecated(),
                           primary = "uniform",
                           primary_params = numeric(0),
                           stan = stan_opts(),
-                          max_value = NULL,
+                          max_value = lifecycle::deprecated(),
                           obs_time_threshold = 2,
                           verbose = FALSE) {
   # Validate inputs
-  assert_string(dist)
+  if (lifecycle::is_present(dist) || lifecycle::is_present(priors)) {
+    if (!missing(prior)) {
+      cli_abort(c(
+        "x" = "`prior` cannot be combined with `dist` or `priors`.",
+        "i" = "Use `prior` alone: it sets the family and the priors."
+      ))
+    }
+    deprecate_warn(
+      "1.10.0",
+      "estimate_dist(dist)",
+      details = "Pass an uncertain <dist_spec> as `prior` instead."
+    )
+    dist <- if (lifecycle::is_present(dist)) dist else "lognormal"
+    assert_string(dist)
+    .get_dist_id(dist)
+    priors <- if (lifecycle::is_present(priors)) {
+      assert_list(priors)
+    } else {
+      .default_priors(dist)
+    }
+    max_delay <- NULL
+  } else {
+    .check_prior(prior)
+    dist <- prior$distribution
+    priors <- prior$parameters
+    max_delay <- .prior_max(prior)
+  }
+  if (lifecycle::is_present(max_value)) {
+    deprecate_warn(
+      "1.10.0",
+      "estimate_dist(max_value)",
+      details = "Set `max` on the `prior` <dist_spec> instead."
+    )
+    if (!is.null(max_delay)) {
+      cli_abort(c(
+        "x" = "`max_value` cannot be combined with a `prior` that has a `max`.",
+        "i" = "Set the maximum on `prior` only."
+      ))
+    }
+    max_delay <- max_value
+  }
   dist_id <- .get_dist_id(dist)
   param_names <- .get_param_names(dist)
-  assert_list(priors)
   assert_string(primary)
   assert_numeric(primary_params)
   assert_number(obs_time_threshold, lower = 0)
@@ -354,7 +382,7 @@ estimate_dist <- function(data,
       list(
         dist = dist,
         primary = primary,
-        max_value = max_value %||% max(delay_data$delay_upr)
+        max_value = max_delay %||% max(delay_data$delay_upr)
       )
     ),
     fit = fit,
@@ -366,6 +394,49 @@ estimate_dist <- function(data,
   }
 
   out
+}
+
+#' Default priors for each supported distribution
+#'
+#' @param dist Character distribution name
+#' @return A named list of `<dist_spec>` priors
+#' @keywords internal
+.default_priors <- function(dist) {
+  switch(dist,
+    "lognormal" = list(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5)),
+    "gamma" = list(shape = Normal(2, 2), rate = Normal(0.5, 0.5)),
+    "normal" = list(mean = Normal(5, 5), sd = Normal(1, 1)),
+    "exp" = list(rate = Normal(0.5, 0.5)),
+    "weibull" = list(shape = Normal(2, 2), scale = Normal(5, 5))
+  )
+}
+
+#' Check that a prior is an uncertain single-distribution `<dist_spec>`
+#'
+#' @param prior The object passed as `prior`.
+#' @return `prior`, invisibly if valid; otherwise an error is raised.
+#' @keywords internal
+.check_prior <- function(prior) {
+  is_single <- inherits(prior, "dist_spec") &&
+    !is.null(prior$distribution) && !is.null(prior$parameters)
+  if (!is_single) {
+    cli_abort(c(
+      "x" = "{.arg prior} must be a single parametric {.cls dist_spec}.",
+      "i" = "For example, {.code LogNormal(meanlog = Normal(1, 1),
+        sdlog = Normal(0.5, 0.5))}."
+    ))
+  }
+  .get_param_names(prior$distribution)
+  fixed <- !vapply(prior$parameters, inherits, logical(1), "dist_spec")
+  if (any(fixed)) {
+    cli_abort(c(
+      "x" = "{.arg prior} has fixed parameters: \\
+        {toString(names(prior$parameters)[fixed])}.",
+      "i" = "Every parameter must be uncertain, for example
+        {.code Normal(1, 1)}, to be estimated."
+    ))
+  }
+  prior
 }
 
 #' Map distribution name to primarycensored ID
@@ -628,4 +699,21 @@ estimate_dist <- function(data,
   new_dist_spec(
     params = params, max = max_value, distribution = dist
   )
+}
+
+#' Finite maximum of a prior `<dist_spec>`
+#'
+#' An unconstrained `<dist_spec>` has an infinite or missing maximum. This is
+#' returned as `NULL`, and the caller then uses the maximum from the data.
+#'
+#' @param prior A `<dist_spec>`.
+#' @return A single finite number or `NULL`.
+#' @keywords internal
+#' @noRd
+.prior_max <- function(prior) {
+  max_delay <- attr(prior, "max")
+  if (is.null(max_delay) || !is.finite(max_delay)) {
+    return(NULL)
+  }
+  max_delay
 }
