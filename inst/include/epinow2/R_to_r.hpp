@@ -230,7 +230,14 @@ inline stan::return_type_t<T0, T1> R_to_r(const T0& R, const T1& gt_rev_pmf,
         if constexpr (g_var) {
           const double c = s0 - 1 / R_d;
           for (int k = 0; k < G; ++k) {
-            gbar(G - 1 - k) += rbar * e(G - 1 - k) * (s1 - k * c) / s1_sq;
+            const double term = rbar * e(G - 1 - k) * (s1 - k * c) / s1_sq;
+            // On a day without mass far outside the support this overflows;
+            // its adjoint stays zero, so that an upstream partial of zero,
+            // as from a PMF padded with zeros, does not give 0 * Inf = NaN.
+            if (g_val(G - 1 - k) == 0 && !std::isfinite(term)) {
+              continue;
+            }
+            gbar(G - 1 - k) += term;
           }
         }
         rbar *= s2 * (R_d * s0 - 1) / (R_d * s1_sq);

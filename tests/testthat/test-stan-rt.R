@@ -281,6 +281,24 @@ test_that("R_to_r is finite for small R with zero mass after the support", {
   }
 })
 
+test_that("R_to_r gradient is finite for small R with zero mass as vars", {
+  skip_if_not_installed("rstan")
+  model <- stan_test_model("rt_gradient_zero.stan")
+  grad_at <- function(gt, R) {
+    data <- list(G = length(gt), R = R, gt_data = gt, abs_tol = 1e-8)
+    fit <- suppressMessages(rstan::sampling(model, data = data, chains = 0))
+    rstan::grad_log_prob(fit, 0)
+  }
+  # Scaling the PMF by exp(s) scales R, so the gradient does not depend on
+  # the zeros after the support, whose exp(-r k) overflows at G = 200
+  for (R in c(1e-6, 1e-4)) {
+    short <- grad_at(c(0.5, 0.5, 0), R)
+    padded <- grad_at(rev(c(0, 0.5, 0.5, rep(0, 197))), R)
+    expect_true(is.finite(padded))
+    expect_equal(as.vector(padded), as.vector(short), tolerance = 1e-8)
+  }
+})
+
 test_that("R_to_r is increasing in R", {
   Rs <- seq(0.3, 5, by = 0.1)
   for (gt in rt_pmfs[names(rt_pmfs) != "one"]) {
