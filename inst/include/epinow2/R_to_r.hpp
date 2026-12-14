@@ -24,9 +24,10 @@
  * The second kind is close to the root for small R, where the root is far
  * below log(R) / m and Newton from there would need many steps. At the start
  * no p_k exp(-r k) exceeds 1 / R, and later steps only increase r.
- * This code is based on Julia code from
+ * Solving f = 0 by Newton's method follows Julia code from
  * https://github.com/CDCgov/Rt-without-renewal/blob/d6344cc6e451e3e6c4188e4984247f890ae60795/EpiAware/test/predictive_checking/fast_approx_for_r.jl
- * under Apache license 2.0.
+ * under Apache license 2.0, which starts from (R - 1) / (R m) and takes a
+ * fixed number of steps.
  *
  * Reverse. The gradient is that of the value returned, which at a loose
  * tolerance differs from the gradient of the root by more than the value
