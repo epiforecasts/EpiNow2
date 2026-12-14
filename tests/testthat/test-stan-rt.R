@@ -269,6 +269,18 @@ test_that("R_to_r gives r = log(R) for a one-day generation time", {
   }
 })
 
+test_that("R_to_r is finite for small R with zero mass after the support", {
+  # All mass on day one: the root is log(R)
+  gt <- rev(c(0, 1, rep(0, 40)))
+  expect_equal(R_to_r(1e-10, gt, 1e-8), log(1e-10), tolerance = 1e-12)
+  # Mass on days one and two: exp(-r) solves x^2 + x = 2 / R
+  gt <- rev(c(0, 0.5, 0.5, rep(0, 197)))
+  for (R in c(1e-6, 1e-4)) {
+    root <- -log((sqrt(1 + 8 / R) - 1) / 2)
+    expect_equal(R_to_r(R, gt, 1e-8), root, tolerance = 1e-10)
+  }
+})
+
 test_that("R_to_r is increasing in R", {
   Rs <- seq(0.3, 5, by = 0.1)
   for (gt in rt_pmfs[names(rt_pmfs) != "one"]) {

@@ -79,12 +79,17 @@ inline void R_to_r_sums(double r, const Eigen::VectorXd& g, double& s0,
   for (int k = 0; k < G; ++k) {
     const double p = g(G - 1 - k);
     const double ek = std::exp(-r * k);
-    s0 += p * ek;
-    s1 += p * k * ek;
-    s2_sum += p * k * k * ek;
     if (e) {
       (*e)(G - 1 - k) = ek;
     }
+    // Far below zero exp(-r k) overflows, and a day without mass would add
+    // 0 * Inf = NaN to sums it contributes nothing to.
+    if (p == 0) {
+      continue;
+    }
+    s0 += p * ek;
+    s1 += p * k * ek;
+    s2_sum += p * k * k * ek;
   }
   if (s2) {
     *s2 = s2_sum;
