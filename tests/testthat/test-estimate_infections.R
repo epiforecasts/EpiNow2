@@ -920,3 +920,47 @@ test_that("an initial-value prior does not bound the level of the Rt state", {
   init$params[level] <- 5
   expect_no_error(rstan::unconstrain_pars(fit, init))
 })
+
+time_varying_obs <- function() {
+  state <- function(prior) {
+    new_state(prior, components = list(rw_component(c(10L, 20L))))
+  }
+  obs <- obs_opts()
+  obs$scale <- state(Normal(0.5, 0.1))
+  obs$dispersion <- state(Normal(0.5, 0.1))
+  obs
+}
+
+test_that("fraction_observed and reporting_overdispersion get a state", {
+  data <- capture_stan_data(obs = time_varying_obs())$data
+  expect_setequal(
+    data$state_param_id,
+    c(
+      data$param_id_R, data$param_id_fraction_observed,
+      data$param_id_reporting_overdispersion
+    )
+  )
+  expect_identical(data$obs_scale, 1L)
+  expect_setequal(
+    trajectory_param_names(data),
+    c("R", "fraction_observed", "reporting_overdispersion")
+  )
+})
+
+test_that("fraction_observed and reporting_overdispersion are reported over time", {
+  skip_integration()
+  fit <- default_estimate_infections(
+    reported_cases, obs = time_varying_obs(), add_stan = list(chains = 1)
+  )
+  samples <- get_samples(fit)
+  n_dates <- length(unique(samples[variable == "R"]$date))
+  for (param in c("fraction_observed", "reporting_overdispersion")) {
+    traj <- samples[variable == param]
+    expect_identical(length(unique(traj$date)), n_dates)
+    expect_true(all(traj$value > 0))
+  }
+  # a parameter without a state is reported as a single value
+  expect_true(all(is.na(
+    get_samples(default_fit)[variable == "reporting_overdispersion"]$date
+  )))
+})

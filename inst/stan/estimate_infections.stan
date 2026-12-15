@@ -100,6 +100,11 @@ transformed parameters {
   vector[t] infections; // latent infections
   vector[ot_h] reports; // estimated reported cases
   vector[ot] obs_reports; // observed estimated reported cases
+  // trajectories of the parameters with a state, empty otherwise
+  vector[has_state(param_id_fraction_observed, state_param_id) ? ot_h : 0]
+    fraction_observed;
+  vector[has_state(param_id_reporting_overdispersion, state_param_id) ? ot_h : 0]
+    reporting_overdispersion;
   vector[estimate_r * (delay_type_max[delay_id_generation_time] + 1)]
     gt_rev_pmf;
 
@@ -133,6 +138,18 @@ transformed parameters {
         state_seg, state_link
       );
       state_init = state_initial_values(states, state_offset);
+      if (size(fraction_observed)) {
+        fraction_observed = state_slice(
+          param_id_fraction_observed, ot_h, 0, states, state_param_id,
+          state_offset
+        );
+      }
+      if (size(reporting_overdispersion)) {
+        reporting_overdispersion = state_slice(
+          param_id_reporting_overdispersion, ot_h, 0, states, state_param_id,
+          state_offset
+        );
+      }
       if (estimate_r) {
         // the prior of R applies to R[1] (see state_init_priors_lp)
         R = state_slice(
@@ -160,13 +177,17 @@ transformed parameters {
         );
       }
       profile("infections") {
-        real fraction_observed = get_param(
+        real pop = get_param(param_id_pop, param_values);
+        // infections are seeded from the fraction observed at the first time
+        real fraction_observed_start = get_param(
           param_id_fraction_observed, param_values
         );
-        real pop = get_param(param_id_pop, param_values);
+        if (size(fraction_observed)) {
+          fraction_observed_start = fraction_observed[1];
+        }
         infections = generate_infections(
           R, seeding_time, gt_rev_pmf, initial_infections, pop, use_pop,
-          pop_floor, future_time, obs_scale, fraction_observed, 1
+          pop_floor, future_time, obs_scale, fraction_observed_start, 1
         );
       }
     } else {
@@ -208,10 +229,12 @@ transformed parameters {
     // scaling of reported cases by fraction observed
     if (obs_scale) {
       profile("scale") {
-        real fraction_observed = get_param(
-          param_id_fraction_observed, param_values
+        reports = scale_obs_vec(
+          reports,
+          size(fraction_observed) ?
+            fraction_observed :
+            rep_vector(get_param(param_id_fraction_observed, param_values), ot_h)
         );
-        reports = scale_obs(reports, fraction_observed);
       }
     }
 
@@ -285,11 +308,12 @@ model {
   // observed reports from mean of reports (update likelihood)
   if (likelihood) {
     profile("report lp") {
-      real reporting_overdispersion = get_param(
-        param_id_reporting_overdispersion, param_values
-      );
-      report_lp(
-        cases, case_times, obs_reports, reporting_overdispersion, model_type, obs_weight
+      report_vec_lp(
+        cases, case_times, obs_reports,
+        size(reporting_overdispersion) ?
+          reporting_overdispersion[1:ot] :
+          rep_vector(get_param(param_id_reporting_overdispersion, param_values), ot),
+        model_type, obs_weight
       );
     }
   }
@@ -307,9 +331,9 @@ generated quantities {
     vector[n_params] param_values = get_all_params(
       params_fixed_lookup, params_variable_lookup, params_value, params
     );
-    real reporting_overdispersion = get_param(
-      param_id_reporting_overdispersion, param_values
-    );
+    vector[ot_h] overdispersion = size(reporting_overdispersion) ?
+      reporting_overdispersion :
+      rep_vector(get_param(param_id_reporting_overdispersion, param_values), ot_h);
     {
       vector[delay_type_max[delay_id_generation_time] + 1]
         gt_rev_pmf_for_growth;
@@ -352,19 +376,19 @@ generated quantities {
     if (any_accumulate) {
       vector[ot_h] accumulated_reports =
         accumulate_reports(reports, accumulate);
-      imputed_reports = report_rng(
-        accumulated_reports[imputed_times], reporting_overdispersion, model_type
+      imputed_reports = report_vec_rng(
+        accumulated_reports[imputed_times], overdispersion[imputed_times], model_type
       );
     } else {
-      imputed_reports = report_rng(
-        reports[imputed_times], reporting_overdispersion, model_type
+      imputed_reports = report_vec_rng(
+        reports[imputed_times], overdispersion[imputed_times], model_type
       );
     }
 
     // log likelihood of model
     if (return_likelihood) {
-      log_lik = report_log_lik(
-        cases, obs_reports[case_times], reporting_overdispersion, model_type, obs_weight
+      log_lik = report_log_lik_vec(
+        cases, obs_reports[case_times], overdispersion[case_times], model_type, obs_weight
       );
     }
   }

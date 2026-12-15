@@ -81,3 +81,31 @@ test_that("report_rng draws counts with the model variance", {
     tolerance = 0.15
   )
 })
+
+test_that("report_log_lik_vec matches R densities with varying overdispersion", {
+  overdispersion <- c(0.2, 0.5, 1, 2)
+  expect_equal(
+    report_log_lik_vec(cases, expected_reports, overdispersion, 1, 1),
+    dnbinom(
+      cases, size = 1 / overdispersion^2, mu = expected_reports, log = TRUE
+    )
+  )
+  expect_equal(
+    report_log_lik_vec(cases, expected_reports, overdispersion, 0, 0.5),
+    dpois(cases, expected_reports, log = TRUE) * 0.5
+  )
+  expect_equal(
+    report_log_lik_vec(cases, expected_reports, rep(0.5, 4), 1, 1),
+    report_log_lik(cases, expected_reports, 0.5, 1, 1)
+  )
+})
+
+test_that("report_vec_rng draws counts with the variance of each time point", {
+  reports <- c(50, 50)
+  overdispersion <- c(0.2, 0.5)
+  draws <- replicate(4000, report_vec_rng(reports, overdispersion, 1))
+  expect_equal(
+    apply(draws, 1, var), reports + reports^2 * overdispersion^2,
+    tolerance = 0.15
+  )
+})

@@ -520,7 +520,7 @@ create_obs_model <- function(obs = obs_opts(), dates) {
     model_type = as.numeric(obs$family == "negbin"),
     week_effect = ifelse(obs$week_effect, obs$week_length, 1),
     obs_weight = obs$weight,
-    obs_scale = as.integer(obs$scale != Fixed(1)),
+    obs_scale = as.integer(is_state_spec(obs$scale) || obs$scale != Fixed(1)),
     likelihood = as.numeric(obs$likelihood),
     return_likelihood = as.numeric(obs$return_likelihood)
   )
@@ -614,7 +614,8 @@ create_stan_data <- function(data, seeding_time, rt, obs, backcalc,
   # rescale mean shifted prior for back calculation if observation scaling is
   # used
   stan_data$shifted_cases <-
-    stan_data$shifted_cases / mean(obs$scale)
+    stan_data$shifted_cases /
+      mean(if (is_state_spec(obs$scale)) obs$scale$prior else obs$scale)
   stan_data
 }
 

@@ -41,10 +41,25 @@ vector day_of_week_effect(vector reports, array[] int day_of_week,
  * @ingroup observation_model
  */
 vector scale_obs(vector reports, real fraction_observed) {
-  int t = num_elements(reports);
-  vector[t] scaled_reports;
-  scaled_reports = reports * fraction_observed;
-  return(scaled_reports);
+  return scale_obs_vec(reports, rep_vector(fraction_observed, num_elements(reports)));
+}
+
+/**
+ * Scale observations by a fraction reported that varies over time
+ *
+ * @param reports Vector of reports to be scaled.
+ * @param fraction_observed Vector of the fraction observed at each time point,
+ * of the same length as `reports`.
+ *
+ * @return A vector of scaled reports.
+ *
+ * @par Example
+ * `scale_obs({100, 200, 300}, {0.4, 0.5, 0.1})` returns `{40, 100, 30}`.
+ *
+ * @ingroup observation_model
+ */
+vector scale_obs_vec(vector reports, vector fraction_observed) {
+  return reports .* fraction_observed;
 }
 
 /**
@@ -146,6 +161,22 @@ real reporting_phi(real reporting_overdispersion, int model_type) {
 }
 
 /**
+ * Negative binomial overdispersion for each time point
+ *
+ * @param reporting_overdispersion Vector of reporting overdispersion.
+ * @param model_type Integer indicating the model type (0 for Poisson, >0 for
+ * Negative Binomial).
+ *
+ * @return A vector of the negative binomial overdispersion `phi`.
+ *
+ * @ingroup observation_model
+ */
+vector reporting_phi_vec(vector reporting_overdispersion, int model_type) {
+  int n = num_elements(reporting_overdispersion);
+  return model_type ? inv_square(reporting_overdispersion) : rep_vector(1e5, n);
+}
+
+/**
  * Update log density for reported cases
  *
  * This function updates the log density for reported cases based on the
@@ -154,7 +185,7 @@ real reporting_phi(real reporting_overdispersion, int model_type) {
  * @param cases Array of integer observed cases.
  * @param case_times Array of integer time indices for observed cases.
  * @param reports Vector of expected reports.
- * @param reporting_overdispersion Real values for reporting overdispersion.
+ * @param reporting_overdispersion Real value for reporting overdispersion.
  * @param model_type Integer indicating the model type (0 for Poisson, >0 for
  * Negative Binomial).
  * @param weight Real value for weighting the log density contribution.
@@ -163,10 +194,35 @@ real reporting_phi(real reporting_overdispersion, int model_type) {
  */
 void report_lp(array[] int cases, array[] int case_times, vector reports,
                real reporting_overdispersion, int model_type, real weight) {
+  report_vec_lp(
+    cases, case_times, reports,
+    rep_vector(reporting_overdispersion, num_elements(reports)), model_type,
+    weight
+  );
+}
+
+/**
+ * Update log density for reported cases with overdispersion varying over time
+ *
+ * @param cases Array of integer observed cases.
+ * @param case_times Array of integer time indices for observed cases.
+ * @param reports Vector of expected reports.
+ * @param reporting_overdispersion Vector of reporting overdispersion at each
+ * time point of `reports`.
+ * @param model_type Integer indicating the model type (0 for Poisson, >0 for
+ * Negative Binomial).
+ * @param weight Real value for weighting the log density contribution.
+ *
+ * @ingroup observation_model
+ */
+void report_vec_lp(array[] int cases, array[] int case_times, vector reports,
+               vector reporting_overdispersion, int model_type, real weight) {
   int n = num_elements(case_times); // number of observations
   vector[n] obs_reports = reports[case_times]; // reports at observation time
   if (model_type) {
-    real phi = reporting_phi(reporting_overdispersion, model_type);
+    vector[n] phi = reporting_phi_vec(
+      reporting_overdispersion[case_times], model_type
+    );
     if (weight == 1) {
       cases ~ neg_binomial_2(obs_reports, phi);
     } else {
@@ -233,6 +289,30 @@ vector accumulate_reports(vector reports, array[] int accumulate) {
  */
 vector report_log_lik(array[] int cases, vector reports,
                       real reporting_overdispersion, int model_type, real weight) {
+  return report_log_lik_vec(
+    cases, reports, rep_vector(reporting_overdispersion, num_elements(reports)),
+    model_type, weight
+  );
+}
+
+/**
+ * Calculate log likelihood for reported cases with overdispersion varying
+ * over time
+ *
+ * @param cases Array of integer observed cases.
+ * @param reports Vector of expected reports.
+ * @param reporting_overdispersion Vector of reporting overdispersion at each
+ * time point of `reports`.
+ * @param model_type Integer indicating the model type (0 for Poisson, >0 for
+ * Negative Binomial).
+ * @param weight Real value for weighting the log likelihood contribution.
+ *
+ * @return A vector of log likelihoods for each time point.
+ *
+ * @ingroup observation_model
+ */
+vector report_log_lik_vec(array[] int cases, vector reports,
+                      vector reporting_overdispersion, int model_type, real weight) {
   int t = num_elements(reports);
   vector[t] log_lik;
 
@@ -242,10 +322,10 @@ vector report_log_lik(array[] int cases, vector reports,
       log_lik[i] = poisson_lpmf(cases[i] | reports[i]) * weight;
     }
   } else {
-    real phi = reporting_phi(reporting_overdispersion, model_type);
+    vector[t] phi = reporting_phi_vec(reporting_overdispersion, model_type);
     for (i in 1:t) {
       log_lik[i] = neg_binomial_2_lpmf(
-        cases[i] | reports[i], phi
+        cases[i] | reports[i], phi[i]
       ) * weight;
     }
   }
@@ -300,12 +380,33 @@ int neg_binomial_2_safe_rng(real mu, real phi) {
  * @ingroup observation_model
  */
 array[] int report_rng(vector reports, real reporting_overdispersion, int model_type) {
+  return report_vec_rng(
+    reports, rep_vector(reporting_overdispersion, num_elements(reports)),
+    model_type
+  );
+}
+
+/**
+ * Generate random samples of reported cases with overdispersion varying over
+ * time
+ *
+ * @param reports Vector of expected reports.
+ * @param reporting_overdispersion Vector of reporting overdispersion at each
+ * time point of `reports`.
+ * @param model_type Integer indicating the model type (0 for Poisson, >0 for
+ * Negative Binomial).
+ *
+ * @return An array of integer sampled reports.
+ *
+ * @ingroup observation_model
+ */
+array[] int report_vec_rng(vector reports, vector reporting_overdispersion, int model_type) {
   int t = num_elements(reports);
   array[t] int sampled_reports;
-  real phi = reporting_phi(reporting_overdispersion, model_type);
+  vector[t] phi = reporting_phi_vec(reporting_overdispersion, model_type);
 
   for (s in 1:t) {
-    sampled_reports[s] = neg_binomial_2_safe_rng(reports[s], phi);
+    sampled_reports[s] = neg_binomial_2_safe_rng(reports[s], phi[s]);
   }
   return(sampled_reports);
 }
