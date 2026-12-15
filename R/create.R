@@ -686,7 +686,7 @@ create_initial_conditions <- function(stan_data, params) {
     out$state_gp_eta <- rnorm(n_gp_eta, 0, 0.1)
     # the fundamental-frequency coefficients are on the spectral-density scale
     # (see gp_weights() in gaussian_process.stan), not the standard-normal
-    # scale of the others, so they start at their prior mean
+    # scale of the others. They start at their prior mean
     first <- cumsum(c(0, utils::head(gp_n_coef, -1)))[seq_along(gp_n_coef)] + 1
     centred <- c(first, (first + stan_data$gp_M)[stan_data$gp_kernel == 1])
     out$state_gp_eta[centred] <- 0

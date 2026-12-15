@@ -377,9 +377,8 @@ vector gp_fundamental_spd(vector alpha, vector rho, array[] int gp_n_free,
  * fundamental-frequency coefficients (see `gp_fundamental_spd()`), which are
  * used directly. Their prior is `normal(0, density)` (see
  * `gaussian_process_lp()`), so the weight has the same distribution as in the
- * fully non-centred form, but the data constrain it without a dependence on
- * the magnitude, which removes the curved posterior correlation between the
- * two.
+ * fully non-centred form. The data constrain it without a dependence on the
+ * magnitude, which removes the curved posterior correlation between the two.
  *
  * @param eta Basis coefficients of all components, stacked
  * @param alpha Magnitude of each Gaussian process
