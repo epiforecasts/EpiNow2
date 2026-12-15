@@ -28,13 +28,13 @@ created to sample from fixed parameters (used by simulation functions).}
 messages be returned.}
 }
 \value{
-\code{init}, or the pathfinder algorithm's fitted object
+\code{init}, or the fitted object from the pathfinder algorithm
 }
 \description{
 Returns \code{init} unchanged unless \code{init_method} is "pathfinder" and sampling
 (rather than fixed-parameter sampling or an approximate method) is being
-used, in which case the pathfinder algorithm's estimate of the posterior
-is returned instead, for use as \code{init} when initialising the NUTS sampler.
+used. In that case it returns the estimate of the posterior from the
+pathfinder algorithm, for use as \code{init} when initialising the NUTS sampler.
 If the pathfinder algorithm fails, the function warns and returns \code{init}.
 }
 \keyword{internal}
