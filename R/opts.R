@@ -1113,7 +1113,7 @@ filter_opts <- function(opts, region) {
 #'   constrained
 #' @keywords internal
 apply_default_cdf_max <- function(dist, default_cdf_max, cdf_max_set) {
-  if (!is_constrained(dist) && !anyNA(sd(dist))) {
+  if (!is_constrained(dist) && !has_uncertainty(dist)) {
     # nolint start: duplicate_argument_linter
     cli_inform(
       c(

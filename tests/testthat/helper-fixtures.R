@@ -53,3 +53,11 @@ get_test_fixtures <- local({
     fixtures
   }
 })
+
+# mark the named parameters as trajectories so they can take a state
+as_trajectory <- function(params, names) {
+  lapply(params, function(p) {
+    if (p$name %in% names) p$trajectory <- TRUE
+    p
+  })
+}

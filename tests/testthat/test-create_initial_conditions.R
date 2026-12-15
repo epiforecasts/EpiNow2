@@ -1,73 +1,40 @@
-test_that("create_initial_conditions seeds R_mean within the prior support", {
-  base <- list(
-    delay_n_p = 0, delay_np_est_length = 0, fixed = 1, estimate_r = 1,
-    bp_n = 0, week_effect = 0, n_params_variable = 1L,
-    params_lower = array(0), params_upper = array(10)
+test_that("create_initial_conditions draws state parameters from priors", {
+  state <- new_state(
+    LogNormal(mean = 2, sd = 1, max = 10), prior_on = "initial",
+    components = list(gp_component(gp_opts(), TRUE), rw_component(c(5, 10)))
   )
   params <- list(
-    make_param("alpha", Normal(mean = 0, sd = 0.5, max = 10), lower_bound = 0)
+    make_param("R", state, lower_bound = 0, trajectory = TRUE),
+    make_param("fraction_observed", Fixed(1))
   )
-  priors <- list(
-    lognormal = LogNormal(mean = 2, sd = 1),
-    gamma = Gamma(mean = 2, sd = 1),
-    normal = Normal(mean = 2, sd = 1, max = 10)
+  stan_data <- c(
+    create_stan_params(params, seeding_time = 7, t = 44, horizon = 7),
+    list(
+      delay_n_p = 0, delay_np_est_length = 0, estimate_r = 1, week_effect = 0,
+      seeding_time = 7, t = 44, horizon = 7
+    )
   )
-  for (prior in priors) {
-    stan_data <- c(base, make_init_priors(
-      list(list(param_id = 1L, dist = prior, lower_bound = 0))
-    ))
-    init <- create_initial_conditions(stan_data, params)
-    draws <- vapply(seq_len(200), function(i) init()$R_mean, numeric(1))
-    expect_true(all(draws >= 0 & draws <= max(prior)))
-    expect_gt(mean(draws), 0)
-  }
+  init <- create_initial_conditions(stan_data, params)()
+  # the level of R, then the GP magnitude and lengthscale and the step sd
+  expect_length(init$params, 4)
+  expect_true(all(init$params >= 0 & init$params <= stan_data$params_upper))
+  expect_length(init$state_rw_steps, 2)
+  expect_length(init$state_gp_eta, stan_data$gp_M)
 })
 
-test_that("create_initial_conditions gives an empty R_mean when Rt is not estimated", {
-  base <- list(
-    delay_n_p = 0, delay_np_est_length = 0, fixed = 1, estimate_r = 0,
-    bp_n = 0, week_effect = 0, n_params_variable = 1L,
-    params_lower = array(0), params_upper = array(10)
+test_that("create_initial_conditions starts the centred GP coefficients at zero", {
+  stan_data <- list(
+    delay_n_p = 0, delay_np_est_length = 0, estimate_r = 0, week_effect = 0,
+    n_params_variable = 0L, params_lower = array(numeric(0)),
+    params_upper = array(numeric(0)), gp_M = c(4L, 3L), gp_kernel = c(2L, 1L)
   )
-  params <- list(
-    make_param("alpha", Normal(mean = 0, sd = 0.5, max = 10), lower_bound = 0)
-  )
-  stan_data <- c(base, make_init_priors(list()))
-  init <- create_initial_conditions(stan_data, params)
-  expect_length(init()$R_mean, 0)
-})
-
-test_that("create_initial_conditions seeds eta[1] on the spectral-density scale", {
-  base <- list(
-    delay_n_p = 0, delay_np_est_length = 0, fixed = 0, estimate_r = 0,
-    bp_n = 0, week_effect = 0, n_params_variable = 0L,
-    params_lower = array(numeric(0)), params_upper = array(numeric(0)),
-    gp_type = 0, M = 4
-  )
-  stan_data <- c(base, make_init_priors(list()))
-  init <- create_initial_conditions(stan_data, params = list())
-  eta <- init()$eta
-  expect_length(eta, 4)
-  # eta[1] is centred (see gaussian_process.stan) so it is seeded at its
-  # prior mean rather than with the same spread as the other elements.
-  expect_identical(eta[1], 0)
-})
-
-test_that("create_initial_conditions seeds both fundamental-frequency eta for the periodic kernel", {
-  base <- list(
-    delay_n_p = 0, delay_np_est_length = 0, fixed = 0, estimate_r = 0,
-    bp_n = 0, week_effect = 0, n_params_variable = 0L,
-    params_lower = array(numeric(0)), params_upper = array(numeric(0)),
-    gp_type = 1, M = 4
-  )
-  stan_data <- c(base, make_init_priors(list()))
-  init <- create_initial_conditions(stan_data, params = list())
-  eta <- init()$eta
-  expect_length(eta, 8)
-  # eta[1] and eta[M + 1] share the fundamental frequency (see
-  # gaussian_process.stan) so both are seeded at their prior mean.
-  expect_identical(eta[1], 0)
-  expect_identical(eta[5], 0)
+  eta <- create_initial_conditions(stan_data, params = list())()$state_gp_eta
+  expect_length(eta, 10)
+  # the fundamental-frequency coefficients are on the spectral-density scale
+  # (see gaussian_process.stan), so they start at their prior mean: the first
+  # coefficient of each GP and the sine coefficient of the periodic one
+  expect_identical(as.vector(eta[c(1, 5, 8)]), rep(0, 3))
+  expect_true(all(eta[-c(1, 5, 8)] != 0))
 })
 
 test_that("create_initial_conditions gives an empty params when none are variable", {
@@ -76,7 +43,7 @@ test_that("create_initial_conditions gives an empty params when none are variabl
     bp_n = 0, week_effect = 0, n_params_variable = 0L,
     params_lower = array(numeric(0)), params_upper = array(numeric(0))
   )
-  stan_data <- c(base, make_init_priors(list()))
+  stan_data <- base
   init <- create_initial_conditions(stan_data, params = list())
   expect_length(init()$params, 0)
 })
@@ -95,8 +62,8 @@ test_that("create_initial_conditions handles data without infection model fields
   set.seed(1)
   with_dummies <- create_initial_conditions(c(base, dummies), params)()
   expect_identical(without, with_dummies)
-  expect_length(without$eta, 0)
-  expect_length(without$R_mean, 0)
-  expect_length(without$bp_effects, 0)
+  expect_length(without$initial_infections, 0)
+  expect_length(without$state_gp_eta, 0)
+  expect_length(without$state_rw_steps, 0)
   expect_null(without$day_of_week_simplex)
 })

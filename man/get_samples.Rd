@@ -8,6 +8,7 @@
 \alias{get_samples.estimate_secondary}
 \alias{get_samples.forecast_secondary}
 \alias{get_samples.estimate_truncation}
+\alias{get_samples.estimate_dist}
 \title{Get posterior samples from a fitted model}
 \usage{
 get_samples(object, ...)
@@ -23,6 +24,8 @@ get_samples(object, ...)
 \method{get_samples}{forecast_secondary}(object, ...)
 
 \method{get_samples}{estimate_truncation}(object, format = c("data.table", "list"), ...)
+
+\method{get_samples}{estimate_dist}(object, format = c("data.table", "list"), ...)
 }
 \arguments{
 \item{object}{A fitted model object (e.g., from \code{estimate_infections()})}
@@ -31,7 +34,7 @@ get_samples(object, ...)
 
 \item{format}{Character string specifying the output format. For model
 classes backed by a Stan fit (\code{estimate_infections}, \code{epinow},
-\code{estimate_secondary}, \code{estimate_truncation}):
+\code{estimate_secondary}, \code{estimate_truncation}, \code{estimate_dist}):
 \itemize{
 \item \code{"data.table"} (default): a long-format \verb{<data.table>} with dates and
 other metadata added.
