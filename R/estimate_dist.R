@@ -183,8 +183,24 @@ estimate_dist <- function(data,
                           obs_time_threshold = 2,
                           verbose = FALSE) {
   # Validate inputs
+  prior_given <- !missing(prior)
+  # Before `prior` was second, the second positional argument was `dist`
+  # and the third `priors`
+  if (is.character(prior)) {
+    if (lifecycle::is_present(dist)) {
+      if (lifecycle::is_present(priors)) {
+        cli_abort(c(
+          "x" = "`priors` is given twice.",
+          "i" = "Pass the priors once, as a named list."
+        ))
+      }
+      priors <- dist
+    }
+    dist <- prior
+    prior_given <- FALSE
+  }
   if (lifecycle::is_present(dist) || lifecycle::is_present(priors)) {
-    if (!missing(prior)) {
+    if (prior_given) {
       cli_abort(c(
         "x" = "`prior` cannot be combined with `dist` or `priors`.",
         "i" = "Use `prior` alone: it sets the family and the priors."

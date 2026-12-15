@@ -629,7 +629,7 @@ test_that("errors for a prior that is not an uncertain dist_spec", {
     ),
     "fixed parameters: sdlog"
   )
-  expect_error(estimate_dist(linelist, prior = "lognormal"), "dist_spec")
+  expect_error(estimate_dist(linelist, prior = 1), "dist_spec")
   expect_error(
     estimate_dist(
       linelist,
@@ -660,6 +660,42 @@ test_that("deprecated dist and priors still validate their input", {
     ),
     "Invalid prior names"
   ))
+})
+
+test_that("a positional family string is treated as the deprecated dist", {
+  linelist <- data.frame(
+    pdate_lwr = as.Date("2023-01-01") + 0:4,
+    sdate_lwr = as.Date("2023-01-01") + 5:9
+  )
+  # routed to dist and priors: the bad priors are reached after the warning
+  lifecycle::expect_deprecated(expect_error(
+    estimate_dist(
+      linelist, "lognormal",
+      list(mu = Normal(1, 1), sigma = Normal(0.5, 0.5))
+    ),
+    "Invalid prior names"
+  ))
+  lifecycle::expect_deprecated(expect_error(
+    estimate_dist(linelist, "cauchy"),
+    "Unsupported distribution"
+  ))
+})
+
+test_that("estimate_dist(linelist, \"gamma\") warns and does not error", {
+  skip_if_not_installed("primarycensored")
+  skip_integration()
+
+  set.seed(11)
+  linelist <- generate_linelist(
+    n = 100, rdist = rgamma, shape = 5, rate = 1
+  )
+  expect_no_error(lifecycle::expect_deprecated(
+    result <- suppressMessages(estimate_dist(
+      linelist, "gamma",
+      stan = stan_opts(samples = 100, chains = 1, warmup = 100, seed = 1)
+    ))
+  ))
+  expect_equal(get_parameters(result)$distribution, "gamma")
 })
 
 test_that("prior cannot be combined with deprecated arguments", {
