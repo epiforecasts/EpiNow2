@@ -53,9 +53,6 @@ vector scale_obs(vector reports, real fraction_observed) {
  *
  * @return A vector of scaled reports.
  *
- * @par Example
- * `scale_obs({100, 200, 300}, {0.4, 0.5, 0.1})` returns `{40, 100, 30}`.
- *
  * @ingroup observation_model
  */
 vector scale_obs_vec(vector reports, vector fraction_observed) {
@@ -202,7 +199,7 @@ void report_lp(array[] int cases, array[] int case_times, vector reports,
 }
 
 /**
- * Update log density for reported cases with overdispersion varying over time
+ * Update log density for reported cases with time-varying overdispersion
  *
  * @param cases Array of integer observed cases.
  * @param case_times Array of integer time indices for observed cases.

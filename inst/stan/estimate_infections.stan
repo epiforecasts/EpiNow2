@@ -100,7 +100,6 @@ transformed parameters {
   vector[t] infections; // latent infections
   vector[ot_h] reports; // estimated reported cases
   vector[ot] obs_reports; // observed estimated reported cases
-  // trajectories of the parameters with a state, empty otherwise
   vector[has_state(param_id_fraction_observed, state_param_id) ? ot_h : 0]
     fraction_observed;
   vector[has_state(param_id_reporting_overdispersion, state_param_id) ? ot_h : 0]
@@ -178,7 +177,6 @@ transformed parameters {
       }
       profile("infections") {
         real pop = get_param(param_id_pop, param_values);
-        // infections are seeded from the fraction observed at the first time
         real fraction_observed_start = get_param(
           param_id_fraction_observed, param_values
         );
