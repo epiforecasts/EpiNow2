@@ -11,7 +11,7 @@
 
 ## Model changes
 
-- Rewrote the Stan `update_Rt()` function from small helpers that centre log Rt through its intercept.
+- The Stan model now builds the reproduction number and the back-calculation Gaussian process with one shared implementation of time-varying quantities. Each adds a Gaussian process and random walk steps at breakpoints to a common level. Results are unchanged. The raw Stan parameters have new names: `eta` is now `state_gp_eta`, `bp_effects` is now `state_rw_steps`, `R_mean` is part of `params`, and `noise` is only saved for the back-calculation model. The standard deviation of the breakpoint effects is reported as `bp_sd`.
 - `convolve_with_rev_pmf()` is now implemented in C++ with a hand-written gradient. Models compiled from `inst/stan` outside the package need the header from the new `epinow2_stan_header()`. `expose_stan_fns()` now includes this header and allows undefined Stan functions.
 - The renewal loop in `generate_infections()` is now `renewal_infections()`, implemented in C++ with a hand-written gradient.
 - `renewal_infections()` now computes the susceptible-depletion step with `expm1()`.
@@ -41,6 +41,7 @@
 ## Bug fixes
 
 - `filter_leading_zeros()` now removes leading zeros separately within each group given in `by`. `fill_missing()` now completes dates using only the combinations of grouping values and the date range observed in each group.
+- A bug was fixed where the growth rate computed from the reproduction number in `estimate_infections()` could be NaN, or wrong, for a small reproduction number with a long generation time.
 - A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.
 - A bug was fixed where `create_shifted_cases()` did not replace initial missing observations with zeroes.
