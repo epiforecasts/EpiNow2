@@ -18,9 +18,11 @@
 #'   `seeding_time`
 #' @param day_of_week_effect either `NULL` (no day of the week effect) or a
 #'   numerical vector of length specified in [obs_opts()] as `week_length`
-#'   (default: 7) if `week_effect` is set to TRUE. Each element of the vector
-#'   gives the weight given to reporting on this day (normalised to 1).
-#'   The default is `NULL`.
+#'   (default: 7) if `week_effect` is set to TRUE, and of length 1 otherwise.
+#'   Each element of the vector gives the weight given to reporting on this
+#'   day (normalised to 1). The default is `NULL`. Supplying a vector of any
+#'   other length is rejected with an error, as the vector would otherwise be
+#'   silently recycled to the wrong length.
 #' @param seeding_time Integer; the number of days before the first time point
 #'   of `R`; default is `NULL`, in which case it is set to the maximum of the
 #'   generation time. The minimum is 1 , i.e. the first reproduction number
@@ -194,9 +196,8 @@ simulate_infections <- function(R,
   }
 
   params <- list(
-    make_param("alpha", NULL),
-    make_param("rho", NULL),
-    make_param("R0", NULL),
+    make_param("R", NULL),
+    make_param("I", NULL),
     make_param("fraction_observed", obs$scale, lower_bound = 0),
     make_param("reporting_overdispersion", obs$dispersion, lower_bound = 0),
     make_param("pop", pop, lower_bound = 0)
@@ -207,9 +208,8 @@ simulate_infections <- function(R,
   ## set empty params matrix - variable parameters not supported here
   stan_data$params <- array(dim = c(1, 0))
 
-  stan_data <- c(stan_data, make_init_priors())
-
   ## day of week effect
+  check_day_of_week_effect(day_of_week_effect, stan_data$week_effect)
   if (is.null(day_of_week_effect)) {
     day_of_week_effect <- rep(1, stan_data$week_effect)
   }
@@ -354,7 +354,7 @@ forecast_infections <- function(estimates,
   ## extract samples from given stan fit object (rstan or cmdstanr backend)
   draws <- extract_stan_samples(estimates$fit,
     pars = c(
-      "noise", "eta", "lp__", "infections",
+      "noise", "state_gp_eta", "lp__", "infections",
       "reports", "imputed_reports", "r",
       "gt_mean", "gt_var"
     ),

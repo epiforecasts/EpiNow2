@@ -204,32 +204,22 @@ params$delay
 We can check how well the model recovers the true parameters by comparing the fitted posterior to the true distribution.
 
 ```{r recovery-params, fig.width = 6, fig.height = 4}
-posterior <- extract_samples(
-  result$fit, pars = "delay_params"
-)
-post_meanlog <- posterior$delay_params[, 1]
-post_sdlog <- posterior$delay_params[, 2]
-
-param_df <- data.frame(
-  value = c(post_meanlog, post_sdlog),
-  parameter = rep(
-    c("meanlog", "sdlog"),
-    each = length(post_meanlog)
-  )
-)
+posterior <- get_samples(result)
+post_meanlog <- posterior$value[posterior$variable == "meanlog"]
+post_sdlog <- posterior$value[posterior$variable == "sdlog"]
 
 true_df <- data.frame(
-  parameter = c("meanlog", "sdlog"),
+  variable = c("meanlog", "sdlog"),
   value = c(true_meanlog, true_sdlog)
 )
 
-ggplot(param_df, aes(x = value)) +
+ggplot(posterior, aes(x = value)) +
   geom_density(fill = "#4292C6", alpha = 0.3) +
   geom_vline(
     data = true_df, aes(xintercept = value),
     linetype = "dashed", linewidth = 1
   ) +
-  facet_wrap(~parameter, scales = "free") +
+  facet_wrap(~variable, scales = "free") +
   labs(
     x = "Value", y = "Posterior density",
     title = "Parameter posteriors vs true values"
@@ -297,4 +287,4 @@ ggplot(plot_df, aes(x = x)) +
 
 Note that `get_parameters()` returns Normal approximations to the marginal posteriors.
 The actual posterior may not be exactly normal.
-For full posterior access, use `result$fit` directly with `extract_samples()`.
+For the full posterior, use `get_samples(result)`, or `get_samples(result, format = "list")` for the raw arrays.
