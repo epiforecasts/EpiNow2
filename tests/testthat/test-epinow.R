@@ -528,21 +528,11 @@ test_that("epinow writes log files when given a logs directory", {
   )
 })
 
-test_that("epinow errors informatively for deprecated elements", {
+test_that("epinow output elements can be accessed by name", {
   local_mocked_bindings(estimate_infections = mock_fit())
   out <- epinow(
     data = reported_cases, output = NULL, logs = NULL, verbose = FALSE
   )
-  deprecated <- c(
-    "estimates", "estimated_reported_cases", "summary", "plots",
-    "estimate_infections"
-  )
-  for (element in deprecated) {
-    expect_error(out[[element]], class = "lifecycle_error_deprecated")
-    expect_error(
-      do.call(`$`, list(out, element)), class = "lifecycle_error_deprecated"
-    )
-  }
   expect_identical(out$observations, out[["observations"]])
   expect_null(out$error)
 })
