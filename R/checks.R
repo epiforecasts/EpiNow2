@@ -169,7 +169,14 @@ check_stan_delay <- function(dist) {
   }
   assert_numeric(attr(dist, "cdf_max"), lower = 0, upper = 1)
   # Check that `dist` has a finite maximum
-  if (any(is.infinite(max(dist))) && attr(dist, "cdf_max") == 1) {
+  # max() on an uncertain distribution prints the sd() message from distspec.
+  # Use the constraint status for those distributions instead.
+  infinite_max <- if (has_uncertainty(dist)) {
+    !is_constrained(dist)
+  } else {
+    any(is.infinite(max(dist)))
+  }
+  if (infinite_max && attr(dist, "cdf_max") == 1) {
     cli_abort(
       c(
         "i" = "All distributions passed to the model need to have a
@@ -390,7 +397,7 @@ check_gp_ls_prior <- function(ls) {
 #'   effect of warning when the lengthscale is outside this range.
 #' @keywords internal
 check_gp_lengthscale <- function(rho, stan_data) {
-  if (isTRUE(stan_data$fixed == 1)) {
+  if (!isTRUE(stan_data$n_gp_components > 0)) {
     return(invisible(NULL))
   }
   ls_range <- gp_ls_range(stan_data)
@@ -434,7 +441,7 @@ check_gp_lengthscale <- function(rho, stan_data) {
 #' @keywords internal
 check_gp_fit <- function(fit, stan_data) {
   rho_idx <- stan_data$params_variable_lookup[stan_data$param_id_rho]
-  if (is.null(fit) || isTRUE(stan_data$fixed == 1) ||
+  if (is.null(fit) || !isTRUE(stan_data$n_gp_components > 0) ||
         length(rho_idx) == 0 || is.na(rho_idx) || rho_idx == 0) {
     return(invisible(NULL))
   }
