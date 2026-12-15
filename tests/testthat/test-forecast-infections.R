@@ -12,6 +12,23 @@ make_adjusted_R <- function(estimate_infections, adjusted_values) {
   c(rep(NA_real_, n_R - n_adjusted), adjusted_values)
 }
 
+test_that("forecast_infections errors when observation parameters vary", {
+  args <- create_stan_params(
+    list(make_param(
+      "fraction_observed",
+      new_state(Normal(0.5, 0.1), components = list(rw_component(5))),
+      lower_bound = 0, time_varying = TRUE
+    )),
+    seeding_time = 7, t = 44, horizon = 7
+  )
+  estimates <- structure(
+    list(fit = NULL, args = args), class = c("estimate_infections", "list")
+  )
+  expect_error(
+    forecast_infections(estimates), "Cannot forecast.*fraction_observed"
+  )
+})
+
 # Core test: basic functionality (always runs)
 test_that("forecast_infections works with default settings", {
   fixtures <- get_test_fixtures()
