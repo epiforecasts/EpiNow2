@@ -69,10 +69,14 @@ jobs:
         run: |
           Rscript ../branch/inst/dev/benchmark-estimate-dist.R main
 
+      # No package cache here: the library already holds main's dependencies,
+      # and restoring an older cache over it would replace them with stale
+      # versions that the plan, made before the restore, does not reinstall
       - name: Install PR branch dependencies
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: branch
+          cache: false
           packages: |
             local::.
             primarycensored
