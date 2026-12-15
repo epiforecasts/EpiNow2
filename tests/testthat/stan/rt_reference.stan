@@ -25,14 +25,22 @@ real R_to_r_newton_step_stan(real R, real r, vector pmf) {
 }
 
 /**
- * The Newton solver in pure Stan, with the same arguments, return value and
- * cap of 100 steps as R_to_r().
+ * The Newton solver in pure Stan, with the same arguments, start, return
+ * value and cap of 100 steps as R_to_r().
  */
 real R_to_r_stan(real R, vector gt_rev_pmf, real abs_tol) {
   int gt_len = num_elements(gt_rev_pmf);
   vector[gt_len] gt_pmf = reverse(gt_rev_pmf);
   real mean_gt = dot_product(gt_pmf, linspaced_vector(gt_len, 0, gt_len - 1));
-  real r = fmax((R - 1) / (R * mean_gt), -1);
+  real r = log(R) / mean_gt;
+  for (k in 1:(gt_len - 1)) {
+    if (gt_pmf[k + 1] > 0) {
+      real bound = (log(R) + log(gt_pmf[k + 1])) / k;
+      if (bound > r) {
+        r = bound;
+      }
+    }
+  }
   real step = abs_tol + 1;
   int n = 0;
   while (n < 100 && abs(step) > abs_tol) {

@@ -2,6 +2,8 @@
 
 ## New features
 
+- `stan_sampling_opts()` (and so `stan_opts()`) gains an `init_method` argument. Setting it to "pathfinder" runs the pathfinder algorithm first, using its estimate of the posterior to initialise the NUTS sampler, instead of the default random initialisation. Requires the "cmdstanr" backend.
+- Added a vignette on modelling temporally aggregated data, showing how to use `fill_missing()` to prepare weekly data for `estimate_infections()` with accumulation.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes
@@ -41,6 +43,7 @@
 
 ## Bug fixes
 
+- A bug was fixed where the growth rate computed from the reproduction number in `estimate_infections()` could be NaN, or wrong, for a small reproduction number with a long generation time.
 - A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.
 - A bug was fixed where `create_shifted_cases()` did not replace initial missing observations with zeroes.
