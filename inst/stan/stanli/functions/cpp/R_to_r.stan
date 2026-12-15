@@ -16,12 +16,18 @@
  * @return The Newton step for updating r
  */
 real R_to_r_newton_step(real R, real r, vector pmf) {
-  int len = num_elements(pmf);
-  vector[len] zero_series = linspaced_vector(len, 0, len - 1);
-  vector[len] exp_r = exp(-r * zero_series);
-  real ret = (R * dot_product(pmf, exp_r) - 1) /
-    (- R * dot_product(pmf .* zero_series, exp_r));
-  return(ret);
+  real f = 0;
+  real fprime = 0;
+  // Days without mass are skipped: for small R, exp(-r k) overflows there,
+  // and 0 * Inf would make the step NaN.
+  for (i in 1:num_elements(pmf)) {
+    if (pmf[i] > 0) {
+      real term = pmf[i] * exp(-r * (i - 1));
+      f += term;
+      fprime += (i - 1) * term;
+    }
+  }
+  return (R * f - 1) / (-R * fprime);
 }
 
 real R_to_r(real R, vector gt_rev_pmf, data real abs_tol) {

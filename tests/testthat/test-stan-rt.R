@@ -175,6 +175,16 @@ test_that("R_to_r is finite for small R with zero mass after the support", {
   }
 })
 
+test_that("Stan R_to_r is finite for small R with zero mass after the support", {
+  gt <- rev(c(0, 1, rep(0, 40)))
+  expect_equal(R_to_r_stan(1e-10, gt, 1e-8), log(1e-10), tolerance = 1e-12)
+  gt <- rev(c(0, 0.5, 0.5, rep(0, 197)))
+  for (R in c(1e-6, 1e-4)) {
+    root <- -log((sqrt(1 + 8 / R) - 1) / 2)
+    expect_equal(R_to_r_stan(R, gt, 1e-8), root, tolerance = 1e-10)
+  }
+})
+
 test_that("R_to_r gradient is finite for small R with zero mass as vars", {
   skip_if_not_installed("rstan")
   model <- stan_test_model("rt_gradient_zero.stan")
