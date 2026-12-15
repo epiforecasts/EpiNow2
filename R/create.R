@@ -520,7 +520,7 @@ create_obs_model <- function(obs = obs_opts(), dates) {
     model_type = as.numeric(obs$family == "negbin"),
     week_effect = ifelse(obs$week_effect, obs$week_length, 1),
     obs_weight = obs$weight,
-    obs_scale = as.integer(obs$scale != Fixed(1)),
+    obs_scale = as.integer(is_state_spec(obs$scale) || obs$scale != Fixed(1)),
     likelihood = as.numeric(obs$likelihood),
     return_likelihood = as.numeric(obs$return_likelihood)
   )
@@ -613,8 +613,12 @@ create_stan_data <- function(data, seeding_time, rt, obs, backcalc,
 
   # rescale mean shifted prior for back calculation if observation scaling is
   # used
+  scale_prior <- obs$scale
+  if (is_state_spec(scale_prior)) {
+    scale_prior <- scale_prior$prior
+  }
   stan_data$shifted_cases <-
-    stan_data$shifted_cases / mean(obs$scale)
+    stan_data$shifted_cases / mean(scale_prior)
   stan_data
 }
 
@@ -1119,9 +1123,10 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
     prior_dist_params_length = sum(prior_dist_params_lengths),
     prior_dist_params = array(prior_dist_params)
   )
-  ret$trajectory_param_id <- array(
-    which(vapply(params, function(p) isTRUE(p$trajectory), logical(1)))
-  )
+  ret$trajectory_param_id <- array(sort(union(
+    which(vapply(params, function(p) isTRUE(p$trajectory), logical(1))),
+    states$data$state_param_id
+  )))
   ids <- seq_along(params)
   if (length(ids) > 0) {
     names(ids) <- paste("param_id", tparams$name, sep = "_")
@@ -1215,7 +1220,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
 state_data <- function(param, id, seeding_time, t, horizon) {
   state <- param$dist
   name <- param$name
-  if (!isTRUE(param$trajectory)) {
+  if (!isTRUE(param$time_varying)) {
     cli_abort(c(
       "!" = "Time-varying {.var {name}} is not supported by this model."
     ))

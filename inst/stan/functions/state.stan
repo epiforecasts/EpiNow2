@@ -296,6 +296,24 @@ vector state_initial_values(vector states, array[] int state_offset) {
 }
 
 /**
+ * Whether a parameter varies over time
+ *
+ * @param id Parameter id (0 if the parameter is not used)
+ * @param state_param_id Parameter id of each state
+ * @return 1 if the parameter has a state, 0 otherwise
+ *
+ * @ingroup estimates_smoothing
+ */
+int has_state(int id, array[] int state_param_id) {
+  for (s in 1:num_elements(state_param_id)) {
+    if (state_param_id[s] == id) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/**
  * Trajectory of a parameter
  *
  * @param id Parameter id

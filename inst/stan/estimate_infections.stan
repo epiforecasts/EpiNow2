@@ -3,7 +3,8 @@
 // time-varying factor. Expected reports are the infections convolved with the
 // reporting delay, adjusted for the day of the week, scaled by the fraction
 // observed, truncated near the present and compared with the data in the
-// likelihood. Rt and the scaling vary over time as states (see
+// likelihood. Rt or the scaling, and optionally the fraction observed and
+// the reporting overdispersion, vary over time as states (see
 // functions/state.stan).
 functions {
 #include functions/primarycensored.stan
@@ -71,6 +72,13 @@ transformed data {
   vector[n_params_variable] params_declared_upper = state_level_upper(
     params_upper, state_prior_on, state_param_id, params_variable_lookup
   );
+  // observation parameters with a state vary over the reporting window
+  int fraction_observed_varies = has_state(
+    param_id_fraction_observed, state_param_id
+  );
+  int overdispersion_varies = has_state(
+    param_id_reporting_overdispersion, state_param_id
+  );
 }
 
 parameters {
@@ -106,14 +114,20 @@ transformed parameters {
   // log scaling of the shifted reported cases in the back-calculation model
   vector[estimate_r ? 0 : t] noise;
   vector[n_states] state_init; // initial value of each state
+  // observation parameters over the reporting window, if they vary over time
+  vector[fraction_observed_varies ? ot_h : 0] fraction_observed;
+  vector[overdispersion_varies ? ot_h : 0] reporting_overdispersion;
 
   // a local block, so that the values of all parameters are not saved
   {
     vector[n_params] param_values = get_all_params(
       params_fixed_lookup, params_variable_lookup, params_value, params
     );
+    // fraction observed at each time point of the reporting window
+    vector[ot_h] frac_obs;
 
-    // time-varying states: Rt, or the scaling of the shifted reported cases
+    // time-varying states: Rt, or the scaling of the shifted reported cases,
+    // and any observation parameters that vary over time
     profile("states") {
       vector[n_states] state_level = param_values[state_param_id];
       vector[n_rw_knots + n_rw_components] rw_values = rw_levels(
@@ -146,6 +160,20 @@ transformed parameters {
           param_id_I, t, 0, states, state_param_id, state_offset
         );
       }
+      frac_obs = state_slice(
+        param_id_fraction_observed, ot_h,
+        get_param(param_id_fraction_observed, param_values),
+        states, state_param_id, state_offset
+      );
+      if (fraction_observed_varies) {
+        fraction_observed = frac_obs;
+      }
+      if (overdispersion_varies) {
+        reporting_overdispersion = state_slice(
+          param_id_reporting_overdispersion, ot_h, 0, states, state_param_id,
+          state_offset
+        );
+      }
     }
 
     // Estimate latent infections
@@ -160,13 +188,10 @@ transformed parameters {
         );
       }
       profile("infections") {
-        real fraction_observed = get_param(
-          param_id_fraction_observed, param_values
-        );
         real pop = get_param(param_id_pop, param_values);
         infections = generate_infections(
           R, seeding_time, gt_rev_pmf, initial_infections, pop, use_pop,
-          pop_floor, future_time, obs_scale, fraction_observed, 1
+          pop_floor, future_time, obs_scale, frac_obs[1], 1
         );
       }
     } else {
@@ -208,10 +233,7 @@ transformed parameters {
     // scaling of reported cases by fraction observed
     if (obs_scale) {
       profile("scale") {
-        real fraction_observed = get_param(
-          param_id_fraction_observed, param_values
-        );
-        reports = scale_obs(reports, fraction_observed);
+        reports = scale_obs(reports, frac_obs);
       }
     }
 
@@ -285,11 +307,14 @@ model {
   // observed reports from mean of reports (update likelihood)
   if (likelihood) {
     profile("report lp") {
-      real reporting_overdispersion = get_param(
-        param_id_reporting_overdispersion, param_values
-      );
+      vector[ot_h] overdispersion = overdispersion_varies
+        ? reporting_overdispersion
+        : rep_vector(
+            get_param(param_id_reporting_overdispersion, param_values), ot_h
+          );
       report_lp(
-        cases, case_times, obs_reports, reporting_overdispersion, model_type, obs_weight
+        cases, case_times, obs_reports, overdispersion[1:ot], model_type,
+        obs_weight
       );
     }
   }
@@ -307,9 +332,12 @@ generated quantities {
     vector[n_params] param_values = get_all_params(
       params_fixed_lookup, params_variable_lookup, params_value, params
     );
-    real reporting_overdispersion = get_param(
-      param_id_reporting_overdispersion, param_values
-    );
+    // reporting overdispersion at each time point of the reporting window
+    vector[ot_h] overdispersion = overdispersion_varies
+      ? reporting_overdispersion
+      : rep_vector(
+          get_param(param_id_reporting_overdispersion, param_values), ot_h
+        );
     {
       vector[delay_type_max[delay_id_generation_time] + 1]
         gt_rev_pmf_for_growth;
@@ -353,18 +381,20 @@ generated quantities {
       vector[ot_h] accumulated_reports =
         accumulate_reports(reports, accumulate);
       imputed_reports = report_rng(
-        accumulated_reports[imputed_times], reporting_overdispersion, model_type
+        accumulated_reports[imputed_times], overdispersion[imputed_times],
+        model_type
       );
     } else {
       imputed_reports = report_rng(
-        reports[imputed_times], reporting_overdispersion, model_type
+        reports[imputed_times], overdispersion[imputed_times], model_type
       );
     }
 
     // log likelihood of model
     if (return_likelihood) {
       log_lik = report_log_lik(
-        cases, obs_reports[case_times], reporting_overdispersion, model_type, obs_weight
+        cases, obs_reports[case_times], overdispersion[case_times], model_type,
+        obs_weight
       );
     }
   }

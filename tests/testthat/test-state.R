@@ -169,6 +169,22 @@ test_that("create_stan_params errors for unsupported or fixed states", {
   )
 })
 
+test_that("create_stan_params reports a parameter with a state over time", {
+  varying <- function(dist) {
+    make_param(
+      "fraction_observed", dist, lower_bound = 0, time_varying = TRUE
+    )
+  }
+  state <- new_state(Normal(0.5, 0.1), components = list(rw_component(5)))
+  out <- stan_params(list(varying(state)))
+  expect_identical(out$state_param_id, array(1L))
+  expect_identical(trajectory_param_names(out), "fraction_observed")
+  # without a state it stays a scalar
+  out <- stan_params(list(varying(Normal(0.5, 0.1))))
+  expect_identical(out$n_states, 0L)
+  expect_identical(trajectory_param_names(out), character(0))
+})
+
 test_that("create_stan_params is a no-op without states", {
   out <- create_stan_params(state_params("R", Normal(0.5, 0.1)))
   expect_identical(out$n_states, 0L)

@@ -377,6 +377,37 @@ test_that("summary with type='parameters' returns all dates by default", {
   expect_equal(unique(summ_filtered$date), target)
 })
 
+test_that("estimate_infections reports observation parameters over time", {
+  skip_integration()
+  obs <- obs_opts(scale = Normal(mean = 0.5, sd = 0.05))
+  # time-varying states have no user interface yet, so set them directly
+  obs$scale <- new_state(
+    obs$scale, components = list(rw_component(c(10L, 20L), sd = Fixed(0.1)))
+  )
+  obs$dispersion <- new_state(
+    obs$dispersion, components = list(rw_component(15L, sd = Fixed(0.1)))
+  )
+  out <- default_estimate_infections(reported_cases, obs = obs)
+  samples <- get_samples(out)
+  n_dates <- uniqueN(samples[variable == "R"]$date)
+  first_step <- c(fraction_observed = 10L, reporting_overdispersion = 15L)
+  for (param in names(first_step)) {
+    traj <- samples[variable == param]
+    # one value per date of R in each sample, and no scalar level
+    expect_identical(uniqueN(traj$date), n_dates)
+    expect_false(anyNA(traj$date))
+    expect_true(all(traj$value > 0))
+    # constant up to the first random walk step, then free to change
+    setorder(traj, sample, date)
+    before <- traj[, .(n = uniqueN(value[seq_len(first_step[[param]] - 1)])),
+      by = sample
+    ]
+    expect_true(all(before$n == 1))
+    after <- traj[, .(n = uniqueN(value)), by = sample]
+    expect_true(any(after$n > 1))
+  }
+})
+
 # Deprecation tests -------------------------------------------------------
 
 test_that("summary.estimate_infections with type = 'samples' errors", {
