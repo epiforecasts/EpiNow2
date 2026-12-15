@@ -12,8 +12,10 @@ lapply_func(..., backend = "rstan", future.opts = list())
 
 \item{backend}{Character string indicating the backend to use for fitting
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
-"stanli". "stanli" uses the \code{stanli} package and supports
-\code{method = "sampling"} and \code{"vb"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
+"stanli". "stanli" uses the \code{stanli} package, needs no compilation and
+supports \code{method = "sampling"} and \code{"vb"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). For those methods we recommend it over
+"cmdstanr".}
 }
 \value{
 A function that can be used to apply a function to a list

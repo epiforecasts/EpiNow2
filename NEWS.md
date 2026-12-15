@@ -2,7 +2,7 @@
 
 ## New features
 
-- Added an experimental `stanli` backend, set with `stan_opts(backend = "stanli")`, which fits the models with the `stanli` package. It supports sampling and variational inference.
+- Added an experimental `stanli` backend, set with `stan_opts(backend = "stanli")`, which fits the models with the `stanli` package. Models need no compilation and are ready in milliseconds, and on the `estimate_infections()` example sampling took about four-fifths of the time it took with cmdstanr, so we recommend it over cmdstanr for sampling and variational inference. `stanli` is installed from r-universe.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes

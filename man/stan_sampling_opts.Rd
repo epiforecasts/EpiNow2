@@ -54,8 +54,10 @@ estimation will fail with an informative error.}
 
 \item{backend}{Character string indicating the backend to use for fitting
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
-"stanli". "stanli" uses the \code{stanli} package and supports
-\code{method = "sampling"} and \code{"vb"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
+"stanli". "stanli" uses the \code{stanli} package, needs no compilation and
+supports \code{method = "sampling"} and \code{"vb"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). For those methods we recommend it over
+"cmdstanr".}
 
 \item{...}{Additional parameters to pass to \code{\link[rstan:sampling]{rstan::sampling()}} or
 \code{\link[cmdstanr:sample]{cmdstanr::sample()}}.}

@@ -35,8 +35,10 @@ defaulting to "reported_cases". Only used when primary is of class
 
 \item{backend}{Character string indicating the backend to use for fitting
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
-"stanli". "stanli" uses the \code{stanli} package and supports
-\code{method = "sampling"} and \code{"vb"} only (see \code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
+"stanli". "stanli" uses the \code{stanli} package, needs no compilation and
+supports \code{method = "sampling"} and \code{"vb"} only (see
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). For those methods we recommend it over
+"cmdstanr".}
 
 \item{samples}{Numeric, number of posterior samples to simulate from. The
 default is to use all samples in the \code{primary} input when present. If not
