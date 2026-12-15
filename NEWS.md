@@ -3,6 +3,7 @@
 ## New features
 
 - `obs_opts()` gains a `type` argument ("incidence" or "prevalence") describing how observations relate to latent infections. `estimate_infections()` can now fit prevalence-type data directly, convolving latent infections with a kernel for the time each infection stays in the observed state, instead of the density of the reporting delay. Without a `duration`, that kernel is the survival function of the reporting delay (e.g. current infections, entered at infection). `obs_opts()` also gains a `duration` argument, a `<dist_spec>` for the time spent in the state once entered; with it set, the kernel becomes the density of the reporting delay convolved with the complement of the CDF of `duration`, suiting a state entered only after the delay and left later, such as hospital bed occupancy (`delays` describing the delay to admission and `duration` the length of stay). Fitting prevalence-type data requires a generative (`rt`) model: combining `type = "prevalence"` with deconvolution (`rt = NULL`) errors because deconvolution assumes incidence-type observations. Infections are seeded over the support of the observation kernel.
+- Added a vignette on modelling temporally aggregated data, showing how to use `fill_missing()` to prepare weekly data for `estimate_infections()` with accumulation.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes
@@ -43,6 +44,7 @@
 
 ## Bug fixes
 
+- A bug was fixed where the growth rate computed from the reproduction number in `estimate_infections()` could be NaN, or wrong, for a small reproduction number with a long generation time.
 - A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.
 - A bug was fixed where `create_shifted_cases()` did not replace initial missing observations with zeroes.
