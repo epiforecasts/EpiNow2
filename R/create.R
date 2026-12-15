@@ -615,7 +615,7 @@ create_stan_data <- function(data, seeding_time, rt, obs, backcalc,
   # used
   stan_data$shifted_cases <-
     stan_data$shifted_cases /
-      mean(if (is_state_spec(obs$scale)) obs$scale$prior else obs$scale)
+    mean(if (is_state_spec(obs$scale)) obs$scale$prior else obs$scale)
   stan_data
 }
 
