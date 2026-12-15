@@ -2,6 +2,7 @@
 
 ## New features
 
+- Added a vignette on modelling temporally aggregated data, showing how to use `fill_missing()` to prepare weekly data for `estimate_infections()` with accumulation.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes
