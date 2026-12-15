@@ -667,7 +667,8 @@ test_that("a positional family string is treated as the deprecated dist", {
     pdate_lwr = as.Date("2023-01-01") + 0:4,
     sdate_lwr = as.Date("2023-01-01") + 5:9
   )
-  # routed to dist and priors: the bad priors are reached after the warning
+  # The string goes to `dist` and the list to `priors`, so the invalid priors
+  # error follows the deprecation warning
   lifecycle::expect_deprecated(expect_error(
     estimate_dist(
       linelist, "lognormal",

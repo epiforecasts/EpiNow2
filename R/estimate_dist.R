@@ -184,8 +184,7 @@ estimate_dist <- function(data,
                           verbose = FALSE) {
   # Validate inputs
   prior_given <- !missing(prior)
-  # Before `prior` was second, the second positional argument was `dist`
-  # and the third `priors`
+  # `dist` and `priors` used to be the second and third positional arguments
   if (is.character(prior)) {
     if (lifecycle::is_present(dist)) {
       if (lifecycle::is_present(priors)) {
