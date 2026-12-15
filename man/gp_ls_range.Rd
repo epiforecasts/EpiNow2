@@ -7,7 +7,8 @@
 gp_ls_range(stan_data)
 }
 \arguments{
-\item{stan_data}{A list of Stan data as returned by \code{\link[=create_gp_data]{create_gp_data()}}.}
+\item{stan_data}{A list of Stan data as returned by \code{\link[=create_stan_data]{create_stan_data()}},
+with one Gaussian process.}
 }
 \value{
 A numeric vector giving the shortest and longest lengthscale (in
