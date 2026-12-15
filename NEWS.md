@@ -41,6 +41,7 @@
 ## Bug fixes
 
 - `filter_leading_zeros()` now removes leading zeros separately within each group given in `by`. `fill_missing()` now completes dates using only the combinations of grouping values and the date range observed in each group.
+- A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.
 - A bug was fixed where `create_shifted_cases()` did not replace initial missing observations with zeroes.
 - A bug was fixed where `get_samples()` reported the reporting overdispersion of an `estimate_infections()` fit under the name `R0`.
