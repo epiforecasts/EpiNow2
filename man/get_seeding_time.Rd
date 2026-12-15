@@ -31,8 +31,10 @@ observation model. Defaults to \code{\link[=obs_opts]{obs_opts()}}.}
 An integer seeding time
 }
 \description{
-The seeding time is set to the mean of the specified delays, constrained
-to be at least the maximum generation time. For prevalence, it also
-covers the support of the observation kernel.
+For incidence, the seeding time is the mean of the specified delays.
+For prevalence, it is the maximum of the discretised delay (plus that of
+the duration, if given), so that it covers the support of the observation
+kernel. In both cases it is constrained to be at least the maximum
+generation time.
 }
 \keyword{internal}
