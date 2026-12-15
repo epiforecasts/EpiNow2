@@ -974,7 +974,8 @@ extract_scalar_params <- function(x, stan_data) {
     posterior_to_normal(posterior, lookup_idxs[i])
   })
   names(result) <- param_names[valid]
-  result
+  # drop parameters reported as trajectories
+  result[!names(result) %in% trajectory_param_names(stan_data)]
 }
 
 #' Extract parameters from EpiNow2 model fits
