@@ -3,7 +3,7 @@
 on:
   push:
     paths:
-      - 'vignettes/epinow.Rmd.orig'
+      - 'vignettes/aggregated_data.Rmd.orig'
     branches: [main]
   schedule:
     - cron: '0 0 1 * *'
@@ -13,10 +13,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref }}
   cancel-in-progress: true
 
-name: render-epinow
+name: render-aggregated_data
 
 jobs:
-  epinow:
+  aggregated_data:
     runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -38,8 +38,8 @@ jobs:
         run: |
             setwd("vignettes")
             knitr::knit(
-              "epinow.Rmd.orig",
-              "epinow.Rmd"
+              "aggregated_data.Rmd.orig",
+              "aggregated_data.Rmd"
             )
         shell: Rscript {0}
 
@@ -54,9 +54,9 @@ jobs:
         uses: peter-evans/create-pull-request@v8
         with:
           commit-message: "Automatic Vignette update"
-          title: "Update epinow vignette"
-          body: "This is an automated pull request to update the epinow vignette."
-          branch: "update-epinow-${{ github.run_number }}"
+          title: "Update aggregated_data vignette"
+          body: "This is an automated pull request to update the aggregated_data vignette."
+          branch: "update-aggregated_data-${{ github.run_number }}"
           labels: "documentation"
           add-paths: |
             vignettes
