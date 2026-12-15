@@ -26,7 +26,7 @@
 #' @param seeding_time Integer; the number of days before the first time point
 #'   of `R`; default is `NULL`, in which case it is set to the maximum of the
 #'   generation time (or, for `obs_opts(type = "prevalence")`, the larger of
-#'   that and the support of the prevalence kernel). The minimum is 1 , i.e. the first reproduction number
+#'   that and the support of the prevalence kernel). The minimum is 1, i.e. the first reproduction number
 #'   given applies on the day after the index cases given by
 #'   `initial_infections`. If the generation time is longer than 1 day on
 #'   average, a seeding time of 1 will always lead to an initial decline (as
