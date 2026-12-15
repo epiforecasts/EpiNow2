@@ -730,20 +730,20 @@ create_initial_conditions <- function(stan_data, params) {
 #' @description
 #' Returns `init` unchanged unless `init_method` is "pathfinder" and sampling
 #' (rather than fixed-parameter sampling or an approximate method) is being
-#' used, in which case the pathfinder algorithm's estimate of the posterior
-#' is returned instead, for use as `init` when initialising the NUTS sampler.
+#' used. In that case it returns the estimate of the posterior from the
+#' pathfinder algorithm, for use as `init` when initialising the NUTS sampler.
 #' If the pathfinder algorithm fails, the function warns and returns `init`.
 #'
 #' @inheritParams create_stan_args
 #' @param init_method A character string, either "random" or "pathfinder".
-#' @return `init`, or the pathfinder algorithm's fitted object
+#' @return `init`, or the fitted object from the pathfinder algorithm
 #' @keywords internal
 initialise_with_pathfinder <- function(stan, data, init, init_method,
                                        fixed_param, verbose) {
   if (identical(init_method, "pathfinder") && !fixed_param &&
         identical(stan$method, "sampling")) {
-    # use the pathfinder algorithm's estimate of the posterior, rather than
-    # the supplied `init`, to initialise sampling
+    # initialise sampling from the pathfinder estimate of the posterior
+    # instead of the supplied `init`
     init <- tryCatch(
       stan$object$pathfinder(
         data = data, seed = stan$seed, refresh = ifelse(verbose, 50, 0)
