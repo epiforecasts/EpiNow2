@@ -12,7 +12,7 @@
 
 ## Model changes
 
-- `get_all_params()` in the Stan model reads fixed and estimated parameters directly rather than through one call per parameter, trimming the fixed per-gradient cost of the smallest models. Results are unchanged.
+- `get_all_params()` in the Stan model reads fixed and estimated parameters directly without a call per parameter. Results are unchanged.
 - The Stan model now builds the reproduction number and the back-calculation Gaussian process with one shared implementation of time-varying quantities. Each adds a Gaussian process and random walk steps at breakpoints to a common level. Results are unchanged. The raw Stan parameters have new names: `eta` is now `state_gp_eta`, `bp_effects` is now `state_rw_steps`, `R_mean` is part of `params`, and `noise` is only saved for the back-calculation model. The standard deviation of the breakpoint effects is reported as `bp_sd`.
 - `convolve_with_rev_pmf()` is now implemented in C++ with a hand-written gradient. Models compiled from `inst/stan` outside the package need the header from the new `epinow2_stan_header()`. `expose_stan_fns()` now includes this header and allows undefined Stan functions.
 - The renewal loop in `generate_infections()` is now `renewal_infections()`, implemented in C++ with a hand-written gradient.
