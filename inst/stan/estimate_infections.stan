@@ -48,7 +48,7 @@ transformed data {
   // length of the generation time PMF, including zero lag
   int gt_max = delay_type_max[delay_id_generation_time] + 1;
   // length of the case reproduction number, which is undefined over the
-  // last gt_max - 1 time points because this requires Rt beyond ot_h
+  // last gt_max - 1 time points because it needs Rt beyond ot_h
   int ot_case = max(ot_h - gt_max + 1, 0);
 
   int n_params = n_params_fixed + n_params_variable;
@@ -307,9 +307,9 @@ generated quantities {
   vector[return_likelihood ? ot : 0] log_lik;
   // Adjusted Rt accounting for susceptible depletion (only when use_pop > 0)
   vector[(estimate_r > 0 && use_pop > 0) ? ot_h : 0] R_adj;
-  // Case (cohort) reproduction number, forward-weighted from Rt (or, when
-  // Rt is not estimated directly, from the Rt derived from infections);
-  // shorter than Rt itself as it is undefined towards the end of the
+  // Case (cohort) reproduction number, forward-weighted from Rt (or from the
+  // Rt derived from infections when Rt is not estimated directly). It is
+  // shorter than Rt because it is undefined towards the end of the
   // trajectory (see calculate_case_Rt)
   vector[ot_case] R_case;
 
@@ -358,8 +358,8 @@ generated quantities {
         R_adj = calculate_Rt(infections, seeding_time, gt_rev_pmf, 0);
       }
 
-      // use the reported Rt, adjusted when population adjustment is on,
-      // so that R_case agrees with R under depletion
+      // use the reported Rt, adjusted when population adjustment is on, so
+      // that R_case agrees with R under depletion
       if (estimate_r > 0) {
         R_case = calculate_case_Rt(use_pop > 0 ? R_adj : R, gt_rev_pmf);
       }
