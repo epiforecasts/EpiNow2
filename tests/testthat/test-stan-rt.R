@@ -81,17 +81,18 @@ test_that("R_to_r respects tolerance parameter", {
 
 # Cases for comparing the C++ R_to_r() with the pure Stan reference: R near
 # zero, below, near and above one, a large R, generation times of length one
-# and two, and short and long generation times.
+# and two, short and long generation times, and one with a long tail.
 rt_pmfs <- list(
   one = 1,
   one_day = c(1, 0),
   two = c(0.95, 0.05),
   short = rev(discretised_pmf(c(2, 1), 8, 2, 0)),
   medium = rev(discretised_pmf(c(4, 2), 15, 2, 0)),
-  long = rev(discretised_pmf(c(4, 0.4), 30, 2, 0))
+  long = rev(discretised_pmf(c(4, 0.4), 30, 2, 0)),
+  tail = rev(discretised_pmf(c(1.5, 0.2), 60, 2, 0))
 )
 rt_cases <- expand.grid(
-  R = c(0.01, 0.1, 0.5, 0.9, 1, 1.01, 1.5, 2, 3, 5),
+  R = c(1e-10, 1e-4, 0.01, 0.1, 0.5, 0.9, 1, 1.01, 1.5, 2, 3, 5),
   gt = names(rt_pmfs),
   abs_tol = c(1e-3, 1e-8),
   stringsAsFactors = FALSE
@@ -159,6 +160,36 @@ test_that("R_to_r gives r = log(R) for a one-day generation time", {
   for (R in Rs) {
     expect_equal(R_to_r(R, c(1, 0), 1e-8), log(R), tolerance = 1e-12)
     expect_equal(R_to_r(R, c(0, 0, 1, 0), 1e-8), log(R), tolerance = 1e-12)
+  }
+})
+
+test_that("R_to_r is finite for small R with zero mass after the support", {
+  # All mass on day one: the root is log(R)
+  gt <- rev(c(0, 1, rep(0, 40)))
+  expect_equal(R_to_r(1e-10, gt, 1e-8), log(1e-10), tolerance = 1e-12)
+  # Mass on days one and two: exp(-r) solves x^2 + x = 2 / R
+  gt <- rev(c(0, 0.5, 0.5, rep(0, 197)))
+  for (R in c(1e-6, 1e-4)) {
+    root <- -log((sqrt(1 + 8 / R) - 1) / 2)
+    expect_equal(R_to_r(R, gt, 1e-8), root, tolerance = 1e-10)
+  }
+})
+
+test_that("R_to_r gradient is finite for small R with zero mass as vars", {
+  skip_if_not_installed("rstan")
+  model <- stan_test_model("rt_gradient_zero.stan")
+  grad_at <- function(gt, R) {
+    data <- list(G = length(gt), R = R, gt_data = gt, abs_tol = 1e-8)
+    fit <- suppressMessages(rstan::sampling(model, data = data, chains = 0))
+    rstan::grad_log_prob(fit, 0)
+  }
+  # Scaling the PMF by exp(s) scales R, so the gradient does not depend on
+  # the zeros after the support, whose exp(-r k) overflows at G = 200
+  for (R in c(1e-6, 1e-4)) {
+    short <- grad_at(c(0.5, 0.5, 0), R)
+    padded <- grad_at(rev(c(0, 0.5, 0.5, rep(0, 197))), R)
+    expect_true(is.finite(padded))
+    expect_equal(as.vector(padded), as.vector(short), tolerance = 1e-8)
   }
 })
 
