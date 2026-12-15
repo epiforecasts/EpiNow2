@@ -86,6 +86,28 @@ test_that("simulate_infections uses the prevalence reporting kernel", {
   set.seed(Sys.time())
 })
 
+test_that("simulate_infections seeds long prevalence kernels by default", {
+  args <- list(
+    generation_time = gt_opts(Fixed(1)),
+    delays = delay_opts(Fixed(12)),
+    obs = obs_opts(family = "poisson", type = "prevalence")
+  )
+  sim_default <- do.call(test_simulate_infections, args)
+  seeding_time <- get_seeding_time(
+    args$delays, args$generation_time, rt_opts(), args$obs
+  )
+  expect_gt(seeding_time, 1)
+  sim_long <- do.call(
+    test_simulate_infections, c(args, seeding_time = seeding_time)
+  )
+  sim_short <- do.call(test_simulate_infections, c(args, seeding_time = 1))
+  get_infections <- function(x) x[x$variable == "infections", ]$value
+  expect_equal(get_infections(sim_default), get_infections(sim_long))
+  expect_false(isTRUE(all.equal(
+    get_infections(sim_default), get_infections(sim_short)
+  )))
+})
+
 test_that("simulate_infections applies duration with immediate entry", {
   withr::local_seed(123)
   obs <- obs_opts(
