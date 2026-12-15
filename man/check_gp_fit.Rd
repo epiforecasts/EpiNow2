@@ -9,7 +9,8 @@ check_gp_fit(fit, stan_data)
 \arguments{
 \item{fit}{A fitted Stan model.}
 
-\item{stan_data}{A list of Stan data as returned by \code{\link[=create_gp_data]{create_gp_data()}}.}
+\item{stan_data}{A list of Stan data as returned by \code{\link[=create_stan_data]{create_stan_data()}},
+with one Gaussian process.}
 }
 \value{
 Invisibly, the result of \code{\link[=check_gp_lengthscale]{check_gp_lengthscale()}}.
