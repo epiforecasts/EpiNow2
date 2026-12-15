@@ -215,9 +215,8 @@ get_regions_with_most_reports <- function(data,
 ##'
 ##' For incidence, the seeding time is the mean of the specified delays.
 ##' For prevalence, it is the maximum of the discretised delay (plus that of
-##' the duration, if given), so that it covers the support of the observation
-##' kernel. In both cases it is constrained to be at least the maximum
-##' generation time.
+##' the duration, if given), which covers the support of the observation
+##' kernel. In both cases it is at least the maximum generation time.
 ##' @inheritParams estimate_infections
 ##' @return An integer seeding time
 ##' @keywords internal
