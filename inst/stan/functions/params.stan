@@ -80,9 +80,9 @@ vector get_all_params(array[] int params_fixed_lookup,
   int n = num_elements(params_fixed_lookup);
   vector[n] values;
   for (id in 1:n) {
-    values[id] = get_param(
-      id, params_fixed_lookup, params_variable_lookup, params_value, params
-    );
+    values[id] = params_fixed_lookup[id]
+      ? params_value[params_fixed_lookup[id]]
+      : params[params_variable_lookup[id]];
   }
   return values;
 }
