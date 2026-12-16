@@ -25,9 +25,11 @@
 #'   silently recycled to the wrong length.
 #' @param seeding_time Integer; the number of days before the first time point
 #'   of `R`; default is `NULL`, in which case it is set to the maximum of the
-#'   generation time. The minimum is 1 , i.e. the first reproduction number
-#'   given applies on the day after the index cases given by
-#'   `initial_infections`. If the generation time is longer than 1 day on
+#'   generation time (or, for `obs_opts(type = "prevalence")`, the larger of
+#'   that and the support of the prevalence kernel). The minimum is 1, in
+#'   which case the first reproduction number applies on the day after the
+#'   index cases given by `initial_infections`. If the generation time is
+#'   longer than 1 day on
 #'   average, a seeding time of 1 will always lead to an initial decline (as
 #'   there are no infections before the initial ones). Instead, if this is
 #'   greater than 1, an initial part of the epidemic (before the first value of
@@ -109,6 +111,11 @@ simulate_infections <- function(R,
 
   if (missing(seeding_time)) {
     seeding_time <- sum(max(generation_time))
+    if (obs$type == "prevalence") {
+      ## the prevalence kernel can be longer than the generation time
+      seeding_time <- get_seeding_time(delays, generation_time, NULL, obs) |>
+        max(seeding_time)
+    }
   }
 
   stan_data <- list(
@@ -129,8 +136,10 @@ simulate_infections <- function(R,
   stan_data <- c(stan_data, create_stan_delays(
     generation_time = generation_time,
     reporting = delays,
-    truncation = truncation
+    truncation = truncation,
+    duration = obs$duration
   ))
+  stan_data$delay_id_duration <- stan_data$delay_id_duration %||% 0L
 
   if (length(stan_data$delay_params_sd) > 0 &&
         any(stan_data$delay_params_sd > 0)) {

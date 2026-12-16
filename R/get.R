@@ -213,14 +213,27 @@ get_regions_with_most_reports <- function(data,
 
 ##' Estimate seeding time from delays and generation time
 ##'
-##' The seeding time is set to the mean of the specified delays, constrained
-##' to be at least the maximum generation time
+##' For incidence, the seeding time is the mean of the specified delays.
+##' For prevalence, it is the maximum of the discretised delay (plus that of
+##' the duration, if given), which covers the support of the observation
+##' kernel. In both cases it is at least the maximum generation time.
 ##' @inheritParams estimate_infections
 ##' @return An integer seeding time
 ##' @keywords internal
-get_seeding_time <- function(delays, generation_time, rt = rt_opts()) {
-  # Estimate the mean delay -----------------------------------------------
-  seeding_time <- sum(mean(delays, ignore_uncertainty = TRUE))
+get_seeding_time <- function(delays, generation_time, rt = rt_opts(),
+                             obs = obs_opts()) {
+  if (obs$type == "prevalence") {
+    kernel_max <- function(x) {
+      x <- collapse(discretise(x, strict = FALSE))
+      sum(max(discretise(fix_parameters(x))))
+    }
+    seeding_time <- kernel_max(delays)
+    if (!is.null(obs$duration)) {
+      seeding_time <- seeding_time + kernel_max(obs$duration)
+    }
+  } else {
+    seeding_time <- sum(mean(delays, ignore_uncertainty = TRUE))
+  }
   if (!is.null(rt)) {
     ## make sure we have at least max(generation_time) seeding time
     seeding_time <- max(seeding_time, sum(max(generation_time)))
