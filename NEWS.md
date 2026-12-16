@@ -45,6 +45,8 @@
 
 ## Bug fixes
 
+- Fixed a bug where samples from a fit made with the `cmdstanr` backend were permuted separately for each variable. Draw `i` of one parameter then did not belong to the same posterior draw as draw `i` of another. `forecast_infections()` with `R = NULL` now reproduces the fit.
+- `forecast_infections()` now reshapes an `R` data frame by `date` and `sample` instead of reading `value` in row order. It errors unless there is exactly one value for each combination.
 - A bug was fixed where the growth rate computed from the reproduction number in `estimate_infections()` could be NaN, or wrong, for a small reproduction number with a long generation time.
 - A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.

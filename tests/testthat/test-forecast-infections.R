@@ -204,3 +204,26 @@ test_that("forecast_infections works with R extended beyond original fit", {
   samples <- get_samples(sims)
   expect_s3_class(samples, "data.table")
 })
+
+test_that("forecast_infections reshapes R given by date and sample", {
+  fixtures <- get_test_fixtures()
+  samples <- get_samples(fixtures$estimate_infections)
+  R_df <- samples[variable == "R", .(date, sample, value)]
+  n <- length(unique(R_df$sample))
+  get_inf <- function(x) {
+    x$samples[variable == "infections"][order(date, sample), value]
+  }
+  ref <- forecast_infections(
+    fixtures$estimate_infections, R = R_df[order(sample, date)], samples = n
+  )
+  by_date <- forecast_infections(
+    fixtures$estimate_infections, R = R_df[order(date, sample)], samples = n
+  )
+  expect_equal(get_inf(by_date), get_inf(ref))
+  expect_error(
+    forecast_infections(
+      fixtures$estimate_infections, R = R_df[-1], samples = n
+    ),
+    "combination"
+  )
+})

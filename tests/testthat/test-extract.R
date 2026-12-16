@@ -59,6 +59,26 @@ test_that("extract_inits keeps excluded values from the current inits", {
   expect_false(isTRUE(all.equal(init$noise, 1)))
 })
 
+test_that("extract_stan_samples keeps draws paired across CmdStan variables", {
+  n <- 20
+  draws <- data.frame(
+    .chain = 1L, .iteration = seq_len(n), .draw = seq_len(n),
+    a1 = seq_len(n), a2 = seq_len(n), b = 100 + seq_len(n)
+  )
+  names(draws)[4:5] <- c("a[1]", "a[2]")
+  mock <- structure(
+    list(
+      draws = function(variables, format) draws,
+      metadata = function() list(stan_variables = c("a", "b"))
+    ),
+    class = "CmdStanMCMC"
+  )
+  out <- extract_stan_samples(mock)
+  expect_equal(sort(out$b[, 1]), 100 + seq_len(n))
+  expect_equal(out$b[, 1] - 100, out$a[, 1])
+  expect_equal(out$a[, 1], out$a[, 2])
+})
+
 test_that("extract_parameters leaves out parameters reported as trajectories", {
   args <- list(
     param_id_R = 1L, param_id_fraction_observed = 2L,
