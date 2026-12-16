@@ -22,6 +22,21 @@ test_that("create_initial_conditions draws state parameters from priors", {
   expect_length(init$state_gp_eta, stan_data$gp_M)
 })
 
+test_that("create_initial_conditions starts the centred GP coefficients at zero", {
+  stan_data <- list(
+    delay_n_p = 0, delay_np_est_length = 0, estimate_r = 0, week_effect = 0,
+    n_params_variable = 0L, params_lower = array(numeric(0)),
+    params_upper = array(numeric(0)), gp_M = c(4L, 3L), gp_kernel = c(2L, 1L)
+  )
+  eta <- create_initial_conditions(stan_data, params = list())()$state_gp_eta
+  expect_length(eta, 10)
+  # the fundamental-frequency coefficients are on the spectral-density scale
+  # (see gaussian_process.stan), so they start at their prior mean: the first
+  # coefficient of each GP and the sine coefficient of the periodic one
+  expect_identical(as.vector(eta[c(1, 5, 8)]), rep(0, 3))
+  expect_true(all(eta[-c(1, 5, 8)] != 0))
+})
+
 test_that("create_initial_conditions gives an empty params when none are variable", {
   base <- list(
     delay_n_p = 0, delay_np_est_length = 0, fixed = 1, estimate_r = 0,

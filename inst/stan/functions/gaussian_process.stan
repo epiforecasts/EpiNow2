@@ -327,6 +327,99 @@ matrix build_gp_basis(array[] int gp_n_free, array[] int gp_diff,
 }
 
 /**
+ * Spectral density of the fundamental frequency of each Gaussian process
+ *
+ * The lowest-frequency coefficient is the one the data identify most strongly,
+ * and only through its product with the magnitude. It is therefore written on
+ * the spectral-density scale (see `gp_weights()`). For the periodic kernel the
+ * sine coefficient at the same frequency is treated in the same way. A single
+ * basis function suffices as the density at the fundamental frequency does not
+ * depend on the number of basis functions.
+ *
+ * @param alpha Magnitude of each Gaussian process
+ * @param rho Lengthscale of each Gaussian process
+ * @param gp_n_free Free window of each Gaussian process
+ * @param gp_diff 1 if a Gaussian process acts on first differences
+ * @param gp_boundary_scale Boundary scale of each Gaussian process
+ * @param gp_kernel Kernel of each Gaussian process (0: SE, 1: periodic, 2:
+ *   Matern)
+ * @param gp_nu Matern smoothness of each Gaussian process
+ * @return A vector of two densities per Gaussian process: the first for the
+ *   cosine (or only) coefficient and the second, used by the periodic kernel
+ *   only, for the sine coefficient. The second is zero for other kernels.
+ *
+ * @ingroup estimates_smoothing
+ */
+vector gp_fundamental_spd(vector alpha, vector rho, array[] int gp_n_free,
+                          array[] int gp_diff, array[] real gp_boundary_scale,
+                          array[] int gp_kernel, array[] real gp_nu) {
+  int n_gp = num_elements(gp_n_free);
+  vector[2 * n_gp] out = rep_vector(0, 2 * n_gp);
+  for (p in 1:n_gp) {
+    real ls = rescale_gp_lengthscale(
+      rho[p], gp_n_points(gp_n_free[p], gp_diff[p])
+    );
+    vector[gp_kernel[p] == 1 ? 2 : 1] spd = gp_spectral_density(
+      1, gp_boundary_scale[p], alpha[p], ls, gp_kernel[p], gp_nu[p]
+    );
+    out[2 * p - 1] = spd[1];
+    if (gp_kernel[p] == 1) {
+      out[2 * p] = spd[2];
+    }
+  }
+  return out;
+}
+
+/**
+ * Basis weights of all Gaussian process components, stacked
+ *
+ * The weights are the spectral density times the coefficients, except for the
+ * fundamental-frequency coefficients (see `gp_fundamental_spd()`), which are
+ * used directly. Their prior is `normal(0, density)` (see
+ * `gaussian_process_lp()`), so the weight has the same distribution as in the
+ * fully non-centred form. The data constrain it without a dependence on the
+ * magnitude, which removes the curved posterior correlation between the two.
+ *
+ * @param eta Basis coefficients of all components, stacked
+ * @param alpha Magnitude of each Gaussian process
+ * @param rho Lengthscale of each Gaussian process
+ * @param gp_n_free Free window of each Gaussian process
+ * @param gp_diff 1 if a Gaussian process acts on first differences
+ * @param gp_n_coef Number of basis coefficients of each Gaussian process
+ * @param gp_M Number of basis functions of each Gaussian process
+ * @param gp_boundary_scale Boundary scale of each Gaussian process
+ * @param gp_kernel Kernel of each Gaussian process (0: SE, 1: periodic, 2:
+ *   Matern)
+ * @param gp_nu Matern smoothness of each Gaussian process
+ * @return The basis weights of all Gaussian processes, stacked
+ *
+ * @ingroup estimates_smoothing
+ */
+vector gp_weights(vector eta, vector alpha, vector rho,
+                  array[] int gp_n_free, array[] int gp_diff,
+                  array[] int gp_n_coef, array[] int gp_M,
+                  array[] real gp_boundary_scale, array[] int gp_kernel,
+                  array[] real gp_nu) {
+  int n_gp = num_elements(gp_n_coef);
+  vector[sum(gp_n_coef)] weights;
+  int pos = 0;
+  for (p in 1:n_gp) {
+    real ls = rescale_gp_lengthscale(
+      rho[p], gp_n_points(gp_n_free[p], gp_diff[p])
+    );
+    weights[(pos + 1):(pos + gp_n_coef[p])] = gp_spectral_density(
+      gp_M[p], gp_boundary_scale[p], alpha[p], ls, gp_kernel[p], gp_nu[p]
+    ) .* eta[(pos + 1):(pos + gp_n_coef[p])];
+    weights[pos + 1] = eta[pos + 1];
+    if (gp_kernel[p] == 1) {
+      weights[pos + gp_M[p] + 1] = eta[pos + gp_M[p] + 1];
+    }
+    pos += gp_n_coef[p];
+  }
+  return weights;
+}
+
+/**
  * Deviations of all Gaussian process components, stacked
  *
  * The bases sit on the diagonal of one matrix (see `build_gp_basis()`). All
@@ -355,33 +448,87 @@ vector gp_devs(vector eta, vector alpha, vector rho, matrix basis,
                array[] int gp_n_coef, array[] int gp_M,
                array[] real gp_boundary_scale, array[] int gp_kernel,
                array[] real gp_nu) {
-  int n_gp = num_elements(gp_n_coef);
   // an empty matrix product still allocates and registers a gradient
-  if (n_gp == 0) {
+  if (num_elements(gp_n_coef) == 0) {
     return rep_vector(0, 0);
   }
-  vector[sum(gp_n_coef)] spd;
+  return basis * gp_weights(
+    eta, alpha, rho, gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale,
+    gp_kernel, gp_nu
+  );
+}
+
+/**
+  * Prior standard deviation of the basis coefficients of all Gaussian processes
+  *
+  * One, except for the fundamental-frequency coefficients used directly as
+  * weights (see `gp_weights()`), which have the spectral density.
+  *
+  * @param alpha Magnitude of each Gaussian process
+  * @param rho Lengthscale of each Gaussian process
+  * @param gp_n_free Free window of each Gaussian process
+  * @param gp_diff 1 if a Gaussian process acts on first differences
+  * @param gp_n_coef Number of basis coefficients of each Gaussian process
+  * @param gp_M Number of basis functions of each Gaussian process
+  * @param gp_boundary_scale Boundary scale of each Gaussian process
+  * @param gp_kernel Kernel of each Gaussian process (0: SE, 1: periodic, 2:
+  *   Matern)
+  * @param gp_nu Matern smoothness of each Gaussian process
+  * @return The prior standard deviation of each coefficient, stacked
+  *
+  * @ingroup estimates_smoothing
+  */
+vector gp_prior_sd(vector alpha, vector rho, array[] int gp_n_free,
+                   array[] int gp_diff, array[] int gp_n_coef,
+                   array[] int gp_M, array[] real gp_boundary_scale,
+                   array[] int gp_kernel, array[] real gp_nu) {
+  int n_gp = num_elements(gp_n_coef);
+  vector[sum(gp_n_coef)] sd = rep_vector(1, sum(gp_n_coef));
+  if (n_gp == 0) {
+    return sd;
+  }
+  vector[2 * n_gp] spd = gp_fundamental_spd(
+    alpha, rho, gp_n_free, gp_diff, gp_boundary_scale, gp_kernel, gp_nu
+  );
   int pos = 0;
   for (p in 1:n_gp) {
-    real ls = rescale_gp_lengthscale(
-      rho[p], gp_n_points(gp_n_free[p], gp_diff[p])
-    );
-    spd[(pos + 1):(pos + gp_n_coef[p])] = gp_spectral_density(
-      gp_M[p], gp_boundary_scale[p], alpha[p], ls, gp_kernel[p], gp_nu[p]
-    );
+    sd[pos + 1] = spd[2 * p - 1];
+    if (gp_kernel[p] == 1) {
+      sd[pos + gp_M[p] + 1] = spd[2 * p];
+    }
     pos += gp_n_coef[p];
   }
-  return basis * (spd .* eta);
+  return sd;
 }
 
 /**
   * Priors for Gaussian process (excluding length scale)
   *
-  * @param eta Vector of noise terms
+  * The coefficients are standard normal, except the fundamental-frequency ones
+  * used directly as weights (see `gp_weights()`), which have the spectral
+  * density as their standard deviation.
+  *
+  * @param eta Basis coefficients of all components, stacked
+  * @param alpha Magnitude of each Gaussian process
+  * @param rho Lengthscale of each Gaussian process
+  * @param gp_n_free Free window of each Gaussian process
+  * @param gp_diff 1 if a Gaussian process acts on first differences
+  * @param gp_n_coef Number of basis coefficients of each Gaussian process
+  * @param gp_M Number of basis functions of each Gaussian process
+  * @param gp_boundary_scale Boundary scale of each Gaussian process
+  * @param gp_kernel Kernel of each Gaussian process (0: SE, 1: periodic, 2:
+  *   Matern)
+  * @param gp_nu Matern smoothness of each Gaussian process
   *
   * @ingroup estimates_smoothing
   */
-void gaussian_process_lp(vector eta) {
-  eta ~ std_normal();
+void gaussian_process_lp(vector eta, vector alpha, vector rho,
+                         array[] int gp_n_free, array[] int gp_diff,
+                         array[] int gp_n_coef, array[] int gp_M,
+                         array[] real gp_boundary_scale,
+                         array[] int gp_kernel, array[] real gp_nu) {
+  eta ~ normal(0, gp_prior_sd(
+    alpha, rho, gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale,
+    gp_kernel, gp_nu
+  ));
 }
-

@@ -72,8 +72,10 @@ test_that("gp_devs gives each GP's deviation from its own basis", {
     spd <- diagSPD_Matern32(
       alpha[p], rescale_gp_lengthscale(rho[p], ng[p]), L[p], m[p]
     )
-    noise <- setup_gp(m[p], L[p], ng[p], 0, 1) %*%
-      (spd * eta[c(0, cumsum(m))[p] + seq_len(m[p])])
+    w <- spd * eta[c(0, cumsum(m))[p] + seq_len(m[p])]
+    # the fundamental-frequency coefficient is used directly
+    w[1] <- eta[c(0, cumsum(m))[p] + 1]
+    noise <- setup_gp(m[p], L[p], ng[p], 0, 1) %*% w
     if (diff[p] == 1) c(0, cumsum(noise)) else as.vector(noise)
   }))
   devs <- gp_devs(
@@ -95,13 +97,58 @@ test_that("gp_devs halves M for the periodic kernel's doubled coefficients", {
   x <- seq_len(nf)
   x <- 2 * (x - mean(x)) / (max(x) - 1)
   spd <- diagSPD_Periodic(0.5, rescale_gp_lengthscale(2, nf), m_base)
-  expected <- PHI_periodic(nf, m_base, 1, x) %*% (spd * eta)
+  weights <- spd * eta
+  weights[c(1, m_base + 1)] <- eta[c(1, m_base + 1)]
+  expected <- PHI_periodic(nf, m_base, 1, x) %*% weights
   devs <- gp_devs(
     eta, 0.5, 2, basis, gp_n_free = nf, gp_diff = 0L,
     gp_n_coef = 2L * m_base, gp_M = m_base, gp_boundary_scale = 1.5,
     gp_kernel = 1L, gp_nu = 0
   )
   expect_equal(devs, as.vector(expected))
+})
+
+test_that("gp_devs uses the fundamental-frequency coefficients directly", {
+  nf <- c(10L, 9L)
+  m <- c(3L, 2L)
+  n_coef <- c(3L, 4L)
+  L <- c(1.5, 2)
+  alpha <- c(0.3, 0.2)
+  rho <- c(2, 5)
+  kernel <- c(2L, 1L)
+  eta <- c(0.5, -1, 0.3, 0.8, -0.4, 1.2, 0.7)
+  basis <- build_gp_basis(
+    gp_n_free = nf, gp_diff = c(0L, 0L), gp_n_coef = n_coef, gp_M = m,
+    gp_boundary_scale = L, gp_kernel = kernel, gp_w0 = c(1, 1)
+  )
+  spd1 <- diagSPD_Matern32(alpha[1], rescale_gp_lengthscale(rho[1], nf[1]), L[1], m[1])
+  spd2 <- diagSPD_Periodic(alpha[2], rescale_gp_lengthscale(rho[2], nf[2]), m[2])
+  w1 <- spd1 * eta[1:3]
+  w1[1] <- eta[1]
+  w2 <- spd2 * eta[4:7]
+  w2[c(1, m[2] + 1)] <- eta[c(4, 4 + m[2])]
+  expect_equal(
+    gp_weights(
+      eta, alpha, rho, gp_n_free = nf, gp_diff = c(0L, 0L), gp_n_coef = n_coef,
+      gp_M = m, gp_boundary_scale = L, gp_kernel = kernel, gp_nu = c(1.5, 0)
+    ),
+    c(w1, w2)
+  )
+})
+
+test_that("gp_prior_sd is the spectral density at the centred coefficients", {
+  nf <- c(10L, 9L)
+  alpha <- c(0.3, 0.2)
+  rho <- c(2, 5)
+  L <- c(1.5, 2)
+  sds <- gp_prior_sd(
+    alpha, rho, gp_n_free = nf, gp_diff = c(0L, 0L), gp_n_coef = c(3L, 4L),
+    gp_M = c(3L, 2L), gp_boundary_scale = L, gp_kernel = c(2L, 1L),
+    gp_nu = c(1.5, 0)
+  )
+  matern <- diagSPD_Matern32(alpha[1], rescale_gp_lengthscale(rho[1], nf[1]), L[1], 3)
+  periodic <- diagSPD_Periodic(alpha[2], rescale_gp_lengthscale(rho[2], nf[2]), 2)
+  expect_equal(sds, c(matern[1], 1, 1, periodic[1], 1, periodic[3], 1))
 })
 
 test_that("centring_weights spread the centring window over the segments", {

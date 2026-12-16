@@ -681,8 +681,16 @@ create_initial_conditions <- function(stan_data, params) {
     }
     out$state_rw_steps <- array(rnorm(stan_data$n_rw_knots %||% 0, 0, 0.1))
     # the periodic kernel has two coefficients per basis function
-    n_gp_eta <- sum(stan_data$gp_M * (1 + (stan_data$gp_kernel == 1)))
-    out$state_gp_eta <- array(rnorm(n_gp_eta, 0, 0.1))
+    gp_n_coef <- stan_data$gp_M * (1 + (stan_data$gp_kernel == 1))
+    n_gp_eta <- sum(gp_n_coef)
+    out$state_gp_eta <- rnorm(n_gp_eta, 0, 0.1)
+    # the fundamental-frequency coefficients are on the spectral-density scale
+    # (see gp_weights() in gaussian_process.stan), not the standard-normal
+    # scale of the others. They start at their prior mean
+    first <- cumsum(c(0, utils::head(gp_n_coef, -1)))[seq_along(gp_n_coef)] + 1
+    centred <- c(first, (first + stan_data$gp_M)[stan_data$gp_kernel == 1])
+    out$state_gp_eta[centred] <- 0
+    out$state_gp_eta <- array(out$state_gp_eta)
 
     if (isTRUE(stan_data$week_effect > 0)) {
       out$day_of_week_simplex <- array(

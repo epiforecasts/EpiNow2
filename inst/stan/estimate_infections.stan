@@ -268,7 +268,11 @@ model {
       state_rw_steps,
       param_values[rw_sd_id], rw_knots_n
     );
-    gaussian_process_lp(state_gp_eta);
+    gaussian_process_lp(
+      state_gp_eta, param_values[gp_alpha_id], param_values[gp_rho_id],
+      gp_n_free, gp_diff, gp_n_coef, gp_M, gp_boundary_scale, gp_kernel,
+      gp_nu
+    );
     state_init_priors_lp(
       state_init, param_values[state_param_id], state_prior_on, state_param_id, state_link, params_variable_lookup,
       prior_dist, prior_dist_params, params_lower, params_upper
