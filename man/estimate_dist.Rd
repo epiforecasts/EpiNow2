@@ -6,15 +6,13 @@
 \usage{
 estimate_dist(
   data,
-  dist = "lognormal",
-  priors = switch(dist, lognormal = list(meanlog = Normal(1, 1), sdlog = Normal(0.5,
-    0.5)), gamma = list(shape = Normal(2, 2), rate = Normal(0.5, 0.5)), normal =
-    list(mean = Normal(5, 5), sd = Normal(1, 1)), exp = list(rate = Normal(0.5, 0.5)),
-    weibull = list(shape = Normal(2, 2), scale = Normal(5, 5))),
+  prior = LogNormal(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5)),
+  dist = lifecycle::deprecated(),
+  priors = lifecycle::deprecated(),
   primary = "uniform",
   primary_params = numeric(0),
   stan = stan_opts(),
-  max_value = NULL,
+  max_value = lifecycle::deprecated(),
   obs_time_threshold = 2,
   verbose = FALSE
 )
@@ -34,25 +32,24 @@ date (default: \code{sdate_lwr + 1})
 \item \code{n} (optional): observation count/weight (default: 1)
 }}
 
-\item{dist}{Character string, which distribution to fit.
-One of \code{"lognormal"} (default), \code{"gamma"}, \code{"normal"},
-\code{"exp"}, or \code{"weibull"}.}
+\item{prior}{An uncertain \verb{<dist_spec>} of the delay to estimate, in
+which the distribution of each natural parameter is its prior, for
+example \code{LogNormal(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5))}
+(the default).
+The family is read from the object and may be a lognormal, gamma,
+normal, exponential or Weibull distribution.
+Parameters given as other summaries, such as \code{mean} and \code{sd}, are
+converted to the natural parameters when the \verb{<dist_spec>} is built.
+Every parameter must be uncertain. The \code{max} of the \verb{<dist_spec>}
+is the maximum of the returned delay.
+It cannot be combined with \code{dist} or \code{priors}.}
 
-\item{priors}{A list of \verb{<dist_spec>} objects specifying priors
-for the distribution parameters.
-Names must match the parameters of the chosen distribution.
-Defaults depend on \code{dist}:
-\itemize{
-\item lognormal:
-\code{list(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5))}
-\item gamma:
-\code{list(shape = Normal(2, 2), rate = Normal(0.5, 0.5))}
-\item normal:
-\code{list(mean = Normal(5, 5), sd = Normal(1, 1))}
-\item exp: \code{list(rate = Normal(0.5, 0.5))}
-\item weibull:
-\code{list(shape = Normal(2, 2), scale = Normal(5, 5))}
-}}
+\item{dist}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use \code{prior} instead.
+Character string, the family to fit, with its default priors.}
+
+\item{priors}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use \code{prior} instead.
+A named list of \verb{<dist_spec>} priors for the natural parameters of
+\code{dist}.}
 
 \item{primary}{Character string specifying the primary event
 distribution. One of:
@@ -74,8 +71,9 @@ estimated.}
 to \code{\link[=stan_opts]{stan_opts()}}. Can be used to override \code{data}, \code{init}, and \code{verbose}
 settings if desired.}
 
-\item{max_value}{Numeric, maximum delay value for PMF.
-If not provided, inferred from data.}
+\item{max_value}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use the \code{max} of
+\code{prior} instead.
+If neither is given, the maximum upper delay bound in the data is used.}
 
 \item{obs_time_threshold}{Numeric, multiplier for the
 obs-time-to-Inf heuristic. Observations where
@@ -170,7 +168,10 @@ if (requireNamespace("primarycensored", quietly = TRUE)) {
     sdate_lwr = pdate_lwr + delays_sim,
     obs_date = pdate_lwr + D
   )
-  result <- estimate_dist(linelist, dist = "lognormal")
+  result <- estimate_dist(
+    linelist,
+    prior = LogNormal(meanlog = Normal(1, 1), sdlog = Normal(0.5, 0.5))
+  )
 }
 }
 }

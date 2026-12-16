@@ -130,10 +130,11 @@ The other combinations use numerical integration over the primary window.
 
 ## Priors
 
-Priors are passed via the `priors` argument as a named list of `dist_spec` objects, with names matching the parameter names of the chosen family.
+The family and priors are passed via the `prior` argument as an uncertain `dist_spec` of the delay, in which the distribution of each natural parameter is its prior.
 Each prior is converted into a `Normal()` density on the parameter and applied independently.
 
-The default priors are family-specific:
+The default is the lognormal prior below.
+The priors for the other families are equally wide choices to start from:
 
 \begin{align}
   \text{lognormal:}\quad \text{meanlog} &\sim \mathrm{Normal}(1, 1), &

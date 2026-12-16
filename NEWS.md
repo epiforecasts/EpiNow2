@@ -6,6 +6,8 @@
 - Added a vignette on modelling temporally aggregated data, showing how to use `fill_missing()` to prepare weekly data for `estimate_infections()` with accumulation.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
+- `estimate_dist()` now takes the delay to estimate as an uncertain `<dist_spec>` in a new `prior` argument, for example `prior = LogNormal(mean = Normal(15.3, 1), sd = Normal(9.3, 0.7))`. The family is read from the object, its uncertain parameters are the priors, and its `max` is the maximum of the returned delay. A `<dist_spec>` with fixed parameters is an error. `dist`, `priors` and `max_value` are deprecated.
+
 ## Breaking changes
 
 - Removed the deprecation errors added in 1.9.0: the `$` and `[[` accessors for old elements of `estimate_infections()`, `estimate_secondary()`, `estimate_truncation()` and `epinow()` objects, the `output` argument of `summary.epinow()`, `type = "samples"` in `summary.estimate_infections()`, and the numeric `pop` checks in `rt_opts()` and `simulate_infections()`.
