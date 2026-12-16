@@ -45,6 +45,7 @@
 
 ## Bug fixes
 
+- `filter_leading_zeros()` now removes leading zeros separately within each group given in `by`. `fill_missing()` now completes dates using only the combinations of grouping values and the date range observed in each group.
 - A bug was fixed where the growth rate computed from the reproduction number in `estimate_infections()` could be NaN, or wrong, for a small reproduction number with a long generation time.
 - A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.
