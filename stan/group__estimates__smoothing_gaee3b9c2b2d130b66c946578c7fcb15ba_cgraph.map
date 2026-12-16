@@ -1,0 +1,11 @@
+<map id="gp_dev_basis" name="gp_dev_basis">
+<area shape="rect" id="Node000001" title=" " alt="" coords="5,31,107,56"/>
+<area shape="rect" id="Node000002" href="$group__estimates__smoothing.html#ga5f2dfb56195b4ebec157bb60cc8c7fb9" title=" " alt="" coords="155,5,246,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="107,32,139,26,140,31,108,37"/>
+<area shape="rect" id="Node000003" href="$group__estimates__smoothing.html#gac7ec6c407d757e6726943fbc1153166b" title=" " alt="" coords="163,55,238,80"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="108,49,148,56,147,61,107,55"/>
+<area shape="rect" id="Node000004" href="$group__estimates__smoothing.html#gacb839312fe55f00e52b127baf5255990" title=" " alt="" coords="320,29,364,55"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="237,58,304,46,305,51,238,64"/>
+<area shape="rect" id="Node000005" href="$group__estimates__smoothing.html#ga3d1737e856bfefe04087fd613bafc09d" title=" " alt="" coords="294,79,390,104"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="238,71,279,78,278,83,237,76"/>
+</map>

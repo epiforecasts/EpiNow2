@@ -1,0 +1,15 @@
+<map id="matern_indices" name="matern_indices">
+<area shape="rect" id="Node000001" title=" " alt="" coords="489,55,599,80"/>
+<area shape="rect" id="Node000002" href="$group__estimates__smoothing.html#gaba328da750fac44cab0ca4e9a0b41274" title=" " alt="" coords="308,5,441,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="482,52,421,34,422,29,484,47"/>
+<area shape="rect" id="Node000005" href="$group__estimates__smoothing.html#gae443d4d2b3b752c07ed835b83ecd0e86" title=" " alt="" coords="308,55,441,80"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="474,70,442,70,442,65,474,65"/>
+<area shape="rect" id="Node000006" href="$group__estimates__smoothing.html#gadd4a066ad1281db47c82a5096af8099a" title=" " alt="" coords="308,104,441,130"/>
+<area shape="poly" id="edge6_Node000001_Node000006" title=" " alt="" coords="484,88,422,106,421,101,482,83"/>
+<area shape="rect" id="Node000003" href="$group__estimates__smoothing.html#ga62c44488497065f607dfc80581d88fd4" title=" " alt="" coords="124,55,260,80"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="311,38,243,57,242,51,309,33"/>
+<area shape="rect" id="Node000004" href="$group__estimates__smoothing.html#gabac6b2822035196598c163c67c920e6c" title=" " alt="" coords="5,55,76,80"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="108,70,76,70,76,65,108,65"/>
+<area shape="poly" id="edge5_Node000005_Node000003" title=" " alt="" coords="293,70,260,70,260,65,293,65"/>
+<area shape="poly" id="edge7_Node000006_Node000003" title=" " alt="" coords="309,102,242,84,243,78,311,97"/>
+</map>

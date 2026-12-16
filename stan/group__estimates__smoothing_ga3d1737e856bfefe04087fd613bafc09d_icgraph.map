@@ -1,0 +1,9 @@
+<map id="PHI_periodic" name="PHI_periodic">
+<area shape="rect" id="Node000001" title=" " alt="" coords="432,5,529,31"/>
+<area shape="rect" id="Node000002" href="$group__estimates__smoothing.html#gac7ec6c407d757e6726943fbc1153166b" title=" " alt="" coords="310,5,384,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="417,21,385,21,385,16,417,16"/>
+<area shape="rect" id="Node000003" href="$group__estimates__smoothing.html#gaee3b9c2b2d130b66c946578c7fcb15ba" title=" " alt="" coords="161,5,262,31"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="294,21,262,21,262,16,294,16"/>
+<area shape="rect" id="Node000004" href="$group__estimates__smoothing.html#ga5a9f72246a55ebb1984b94787583f4e4" title=" " alt="" coords="5,5,113,31"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="145,21,113,21,113,16,145,16"/>
+</map>

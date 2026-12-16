@@ -1,0 +1,9 @@
+<map id="gp_n_points" name="gp_n_points">
+<area shape="rect" id="Node000001" title=" " alt="" coords="310,31,401,56"/>
+<area shape="rect" id="Node000002" href="$group__estimates__smoothing.html#gaee3b9c2b2d130b66c946578c7fcb15ba" title=" " alt="" coords="161,5,262,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="294,35,262,30,263,24,295,30"/>
+<area shape="rect" id="Node000004" href="$group__estimates__smoothing.html#gabac6b2822035196598c163c67c920e6c" title=" " alt="" coords="176,55,246,80"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="295,56,247,64,246,59,294,51"/>
+<area shape="rect" id="Node000003" href="$group__estimates__smoothing.html#ga5a9f72246a55ebb1984b94787583f4e4" title=" " alt="" coords="5,5,113,31"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="145,21,113,21,113,16,145,16"/>
+</map>
