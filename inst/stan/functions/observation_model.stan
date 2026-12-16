@@ -157,7 +157,9 @@ vector reporting_phi(vector reporting_overdispersion, int model_type) {
  * @param case_times Array of integer time indices for observed cases.
  * @param reports Vector of expected reports.
  * @param reporting_overdispersion Vector of reporting overdispersion at each
- * time point of `reports`.
+ * time point of `reports`, or of length 1 for a single value at all time
+ * points. A single value keeps the likelihood from evaluating the terms that
+ * depend only on the overdispersion once per observation.
  * @param model_type Integer indicating the model type (0 for Poisson, >0 for
  * Negative Binomial).
  * @param weight Real value for weighting the log density contribution.
@@ -168,7 +170,14 @@ void report_lp(array[] int cases, array[] int case_times, vector reports,
                vector reporting_overdispersion, int model_type, real weight) {
   int n = num_elements(case_times); // number of observations
   vector[n] obs_reports = reports[case_times]; // reports at observation time
-  if (model_type) {
+  if (model_type && num_elements(reporting_overdispersion) == 1) {
+    real phi = reporting_phi(reporting_overdispersion, model_type)[1];
+    if (weight == 1) {
+      cases ~ neg_binomial_2(obs_reports, phi);
+    } else {
+      target += neg_binomial_2_lpmf(cases | obs_reports, phi) * weight;
+    }
+  } else if (model_type) {
     vector[n] phi = reporting_phi(
       reporting_overdispersion[case_times], model_type
     );

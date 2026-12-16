@@ -307,14 +307,14 @@ model {
   // observed reports from mean of reports (update likelihood)
   if (likelihood) {
     profile("report lp") {
-      vector[ot_h] overdispersion = overdispersion_varies
-        ? reporting_overdispersion
+      vector[overdispersion_varies ? ot : 1] overdispersion =
+        overdispersion_varies
+        ? reporting_overdispersion[1:ot]
         : rep_vector(
-            get_param(param_id_reporting_overdispersion, param_values), ot_h
+            get_param(param_id_reporting_overdispersion, param_values), 1
           );
       report_lp(
-        cases, case_times, obs_reports, overdispersion[1:ot], model_type,
-        obs_weight
+        cases, case_times, obs_reports, overdispersion, model_type, obs_weight
       );
     }
   }
