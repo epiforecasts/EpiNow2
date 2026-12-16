@@ -18,8 +18,10 @@ fit_model_with_nuts(
 stan chains in parallel.}
 
 \item{max_execution_time}{Numeric, defaults to Inf. What is the maximum
-execution time per chain in seconds. Results will still be returned as long
-as at least 2 chains complete successfully within the timelimit.}
+execution time in seconds. With \code{future = TRUE} the limit applies to each
+chain separately and results will still be returned as long as at least 2
+chains complete successfully within it. Otherwise it applies to all chains
+together, and the fit fails if they have not all finished within it.}
 
 \item{id}{A character string used to assign logging information on error.
 Used by \code{\link[=regional_epinow]{regional_epinow()}} to assign errors to regions. Alter the default to
