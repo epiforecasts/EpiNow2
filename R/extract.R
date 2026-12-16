@@ -50,7 +50,9 @@ extract_latent_state <- function(param, samples, dates) {
 #' Extract breakpoint effects
 #'
 #' Breakpoint effects, including the steps set by `rw` in [rt_opts()], are
-#' the steps of the random walk on log Rt.
+#' the steps of the random walk on log Rt. Steps of random walks on other
+#' parameters are left out: their step sizes have parameters of their own
+#' (see [create_state_data()]), not `bp_sd`.
 #'
 #' @param samples Extracted stan model (using [rstan::extract()])
 #' @param data Stan data list.
@@ -58,13 +60,23 @@ extract_latent_state <- function(param, samples, dates) {
 #'   the model has no breakpoints.
 #' @keywords internal
 extract_breakpoints <- function(samples, data) {
-  if (!isTRUE(data$n_rw_knots > 0)) {
+  if (!isTRUE(data$n_rw_knots > 0) || is.null(data$param_id_bp_sd)) {
+    return(NULL)
+  }
+  ## each random walk component owns a contiguous run of the steps
+  own <- rep(
+    as.vector(data$rw_sd_id) == data$param_id_bp_sd,
+    as.vector(data$rw_knots_n)
+  )
+  if (!any(own)) {
     return(NULL)
   }
   breakpoints <- extract_latent_state(
     "state_rw_steps", samples, seq_len(data$n_rw_knots)
   )
-  breakpoints[, strat := date][, c("time", "date") := NULL]
+  breakpoints <- breakpoints[time %in% which(own)]
+  breakpoints[, strat := match(time, which(own))]
+  breakpoints[, c("time", "date") := NULL]
 }
 
 #' Extract samples from all parameters
