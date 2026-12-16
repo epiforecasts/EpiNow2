@@ -520,7 +520,7 @@ create_obs_model <- function(obs = obs_opts(), dates) {
     model_type = as.numeric(obs$family == "negbin"),
     week_effect = ifelse(obs$week_effect, obs$week_length, 1),
     obs_weight = obs$weight,
-    obs_scale = as.integer(obs$scale != Fixed(1)),
+    obs_scale = as.integer(is_state_spec(obs$scale) || obs$scale != Fixed(1)),
     likelihood = as.numeric(obs$likelihood),
     return_likelihood = as.numeric(obs$return_likelihood)
   )
@@ -613,8 +613,12 @@ create_stan_data <- function(data, seeding_time, rt, obs, backcalc,
 
   # rescale mean shifted prior for back calculation if observation scaling is
   # used
+  scale_prior <- obs$scale
+  if (is_state_spec(scale_prior)) {
+    scale_prior <- scale_prior$prior
+  }
   stan_data$shifted_cases <-
-    stan_data$shifted_cases / mean(obs$scale)
+    stan_data$shifted_cases / mean(scale_prior)
   stan_data
 }
 
@@ -1162,9 +1166,10 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
     prior_dist_params_length = sum(prior_dist_params_lengths),
     prior_dist_params = array(prior_dist_params)
   )
-  ret$trajectory_param_id <- array(
-    which(vapply(params, function(p) isTRUE(p$trajectory), logical(1)))
-  )
+  ret$trajectory_param_id <- array(sort(union(
+    which(vapply(params, function(p) isTRUE(p$trajectory), logical(1))),
+    states$data$state_param_id
+  )))
   ids <- seq_along(params)
   if (length(ids) > 0) {
     names(ids) <- paste("param_id", tparams$name, sep = "_")
@@ -1177,7 +1182,10 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
 #' A parameter with a `<state_spec>` distribution (see [new_state()]) varies
 #' over time and keeps the prior of the state for its level. The
 #' hyperparameters of the components are appended as new parameters: `bp_sd`
-#' for a random walk, and `alpha` and `rho` for a Gaussian process.
+#' for a random walk, and `alpha` and `rho` for a Gaussian process. Those of a
+#' parameter that is not always reported over time (see [make_param()]) are
+#' prefixed with its name, e.g. `fraction_observed_bp_sd`, so that they can be
+#' told apart from those of R or I.
 #'
 #' @param params A list of `<EpiNow2.params>` without `NULL` distributions, so
 #'   that positions match the stan parameter ids.
@@ -1190,9 +1198,13 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   states <- list()
   for (i in seq_along(params)) {
     if (is_state_spec(params[[i]]$dist)) {
-      states <- c(
-        states, list(state_data(params[[i]], i, seeding_time, t, horizon))
-      )
+      state <- state_data(params[[i]], i, seeding_time, t, horizon)
+      if (!is.null(state) && !isTRUE(params[[i]]$trajectory)) {
+        state$components <- lapply(
+          state$components, prefix_hyper_params, params[[i]]$name
+        )
+      }
+      states <- c(states, list(state))
       params[[i]]$dist <- params[[i]]$dist$prior
     }
   }
@@ -1245,6 +1257,21 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   list(params = c(params, hyper_params), data = out)
 }
 
+#' Prefix the hyperparameters of a component with the name of its state
+#'
+#' @param comp The stan data of a component, from [rw_component_data()] or
+#'   [gp_component_data()].
+#' @param name The name of the parameter that varies over time.
+#' @return `comp` with each hyperparameter renamed to `<name>_<hyperparameter>`.
+#' @keywords internal
+prefix_hyper_params <- function(comp, name) {
+  comp$params <- lapply(comp$params, function(param) {
+    param$name <- paste(name, param$name, sep = "_")
+    param
+  })
+  comp
+}
+
 #' Stan data of one time-varying state
 #'
 #' @param param An `<EpiNow2.params>` with a `<state_spec>` distribution.
@@ -1258,7 +1285,7 @@ create_state_data <- function(params, seeding_time, t, horizon) {
 state_data <- function(param, id, seeding_time, t, horizon) {
   state <- param$dist
   name <- param$name
-  if (!isTRUE(param$trajectory)) {
+  if (!isTRUE(param$time_varying)) {
     cli_abort(c(
       "!" = "Time-varying {.var {name}} is not supported by this model."
     ))

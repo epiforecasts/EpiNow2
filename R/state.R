@@ -65,8 +65,9 @@ is_state_spec <- function(x) {
 
 #' Names of parameters reported as trajectories
 #'
-#' Parameters made with `trajectory = TRUE` in [make_param()] are reported
-#' over time. Their sampled levels are left out of scalar summaries.
+#' Parameters made with `trajectory = TRUE` in [make_param()], and those with
+#' a time-varying state, are reported over time. Their sampled levels are left
+#' out of scalar summaries.
 #'
 #' @param stan_data The stan data list, as returned by [create_stan_params()]
 #'   (or the `args` of a fit).
@@ -81,4 +82,23 @@ trajectory_param_names <- function(stan_data) {
   sub("^param_id_", "", id_vars)[
     ids > 0 & ids %in% stan_data$trajectory_param_id
   ]
+}
+
+#' Extract the trajectories of parameters that vary over time
+#'
+#' Rt and the back-calculation scaling are extracted with their own names
+#' and dates; this covers the other parameters with a time-varying state,
+#' which the model reports over the observed window and forecast horizon.
+#'
+#' @param samples Extracted stan model (using [rstan::extract()]).
+#' @param args The stan data list of the fit.
+#' @param dates The dates of the observed window and forecast horizon.
+#' @return A named list of `<data.table>`s as returned by
+#'   [extract_latent_state()], one per parameter.
+#' @keywords internal
+extract_varying_params <- function(samples, args, dates) {
+  varying <- setdiff(trajectory_param_names(args), c("R", "I"))
+  out <- lapply(varying, extract_latent_state, samples = samples, dates = dates)
+  names(out) <- varying
+  Filter(Negate(is.null), out)
 }

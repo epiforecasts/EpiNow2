@@ -205,6 +205,14 @@ test_that("state_slice reads a parameter's trajectory or a constant", {
   expect_equal(state_initial_values(states, offsets), c(1.2, 0.8))
 })
 
+test_that("has_state tells whether a parameter has a state", {
+  expect_identical(has_state(4L, c(1L, 4L)), 1L)
+  expect_identical(has_state(2L, c(1L, 4L)), 0L)
+  # an unused parameter has id 0
+  expect_identical(has_state(0L, c(1L, 4L)), 0L)
+  expect_identical(has_state(1L, integer(0)), 0L)
+})
+
 test_that("gp_coefficients doubles the periodic kernel's coefficients", {
   expect_identical(gp_coefficients(c(1L, 2L), c(3L, 4L)), c(6L, 4L))
 })

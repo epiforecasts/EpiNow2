@@ -17,6 +17,7 @@
 ## Model changes
 
 - The Stan model now builds the reproduction number and the back-calculation Gaussian process with one shared implementation of time-varying quantities. Each adds a Gaussian process and random walk steps at breakpoints to a common level. Results are unchanged. The raw Stan parameters have new names: `eta` is now `state_gp_eta`, `bp_effects` is now `state_rw_steps`, `R_mean` is part of `params`, and `noise` is only saved for the back-calculation model. The standard deviation of the breakpoint effects is reported as `bp_sd`.
+- The Stan model of `estimate_infections()` can now let the fraction observed and the reporting overdispersion vary over time, using the same states as the reproduction number. There is no option for this yet, and results without it are unchanged. The Stan observation functions `scale_obs()`, `reporting_phi()`, `report_lp()`, `report_log_lik()` and `report_rng()` now take one value per time point instead of a single value; `report_lp()` also still accepts a single value for all time points.
 - `convolve_with_rev_pmf()` is now implemented in C++ with a hand-written gradient. Models compiled from `inst/stan` outside the package need the header from the new `epinow2_stan_header()`. `expose_stan_fns()` now includes this header and allows undefined Stan functions.
 - The renewal loop in `generate_infections()` is now `renewal_infections()`, implemented in C++ with a hand-written gradient.
 - `renewal_infections()` now computes the susceptible-depletion step with `expm1()`.

@@ -340,6 +340,13 @@ forecast_infections <- function(estimates,
   assert_integerish(samples, lower = 1, null.ok = TRUE)
   assert_integerish(batch_size, lower = 2)
   assert_logical(verbose)
+  varying <- setdiff(trajectory_param_names(estimates$args), c("R", "I"))
+  if (length(varying) > 0) {
+    cli_abort(c(
+      "!" = "Cannot forecast from a fit in which {.var {varying}} var{?ies/y}
+      over time."
+    ))
+  }
   ## extract samples from given stan fit object (rstan or cmdstanr backend)
   draws <- extract_stan_samples(estimates$fit,
     pars = c(

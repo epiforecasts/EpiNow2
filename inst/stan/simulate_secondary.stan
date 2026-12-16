@@ -49,7 +49,10 @@ generated quantities {
       vector[t] convolved = rep_vector(1e-5, t);
 
       if (obs_scale) {
-        scaled = scale_obs(to_vector(primary[i]), fraction_observed[i]);
+        scaled = scale_obs(
+          to_vector(primary[i]),
+          rep_vector(fraction_observed[i], num_elements(primary[i]))
+        );
       } else {
         scaled = to_vector(primary[i]);
       }
@@ -94,7 +97,9 @@ generated quantities {
 
       // simulate secondary reports
       sim_secondary[i] = report_rng(
-        tail(secondary, all_dates ? t : horizon), reporting_overdispersion[i], model_type
+        tail(secondary, all_dates ? t : horizon),
+        rep_vector(reporting_overdispersion[i], all_dates ? t : horizon),
+        model_type
       );
     }
   }

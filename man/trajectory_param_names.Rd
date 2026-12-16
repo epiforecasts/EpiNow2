@@ -14,7 +14,8 @@ trajectory_param_names(stan_data)
 A character vector of parameter names.
 }
 \description{
-Parameters made with \code{trajectory = TRUE} in \code{\link[=make_param]{make_param()}} are reported
-over time. Their sampled levels are left out of scalar summaries.
+Parameters made with \code{trajectory = TRUE} in \code{\link[=make_param]{make_param()}}, and those with
+a time-varying state, are reported over time. Their sampled levels are left
+out of scalar summaries.
 }
 \keyword{internal}
