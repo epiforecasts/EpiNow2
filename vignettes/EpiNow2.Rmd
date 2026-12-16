@@ -55,13 +55,13 @@ example_generation_time
 #>       mean:
 #>         1.4
 #>       sd:
-#>         0.48
+#>         0.89
 #>   rate:
 #>     - normal distribution:
 #>       mean:
 #>         0.38
 #>       sd:
-#>         0.25
+#>         0.21
 example_incubation_period
 #> - lognormal distribution (max: 14):
 #>   meanlog:
@@ -147,13 +147,13 @@ knitr::kable(summary(estimates))
 
 
 
-|measure                      |estimate                 |
-|:----------------------------|:------------------------|
-|New infections per day       |2263 (1384 -- 3617)      |
-|Expected change in reports   |Likely decreasing        |
-|Effective reproduction no.   |0.9 (0.72 -- 1.1)        |
-|Rate of growth               |-0.028 (-0.092 -- 0.038) |
-|Doubling/halving time (days) |-25 (18 -- -7.5)         |
+|measure                      |estimate               |
+|:----------------------------|:----------------------|
+|New infections per day       |2246 (1342 -- 3759)    |
+|Expected change in reports   |Likely decreasing      |
+|Effective reproduction no.   |0.9 (0.71 -- 1.1)      |
+|Rate of growth               |-0.029 (-0.1 -- 0.043) |
+|Doubling/halving time (days) |-24 (16 -- -6.9)       |
 
 
 
@@ -164,20 +164,20 @@ Summarised parameter estimates can also easily be returned, either filtered for 
 head(summary(estimates, type = "parameters", params = "R"))
 #>          date variable strat     type   median     mean         sd lower_90
 #>        <Date>   <char> <int>   <char>    <num>    <num>      <num>    <num>
-#> 1: 2020-02-22        R    NA estimate 2.173377 2.178261 0.11606211 1.998676
-#> 2: 2020-02-23        R    NA estimate 2.134420 2.140609 0.10648355 1.978680
-#> 3: 2020-02-24        R    NA estimate 2.096069 2.101597 0.09903860 1.951637
-#> 4: 2020-02-25        R    NA estimate 2.055443 2.061436 0.09341199 1.919667
-#> 5: 2020-02-26        R    NA estimate 2.013445 2.020328 0.08916707 1.886606
-#> 6: 2020-02-27        R    NA estimate 1.972011 1.978459 0.08582895 1.850298
+#> 1: 2020-02-22        R    NA estimate 2.165925 2.175786 0.12140313 1.986612
+#> 2: 2020-02-23        R    NA estimate 2.127385 2.134707 0.11155354 1.962624
+#> 3: 2020-02-24        R    NA estimate 2.084146 2.093017 0.10436462 1.933723
+#> 4: 2020-02-25        R    NA estimate 2.044542 2.050816 0.09922636 1.895414
+#> 5: 2020-02-26        R    NA estimate 2.002926 2.008208 0.09547512 1.858577
+#> 6: 2020-02-27        R    NA estimate 1.961785 1.965296 0.09250709 1.820838
 #>    lower_50 lower_20 upper_20 upper_50 upper_90
 #>       <num>    <num>    <num>    <num>    <num>
-#> 1: 2.097247 2.144656 2.202958 2.250724 2.376744
-#> 2: 2.068524 2.109987 2.162537 2.206853 2.325190
-#> 3: 2.035190 2.072458 2.120061 2.163182 2.276498
-#> 4: 1.997578 2.033333 2.077675 2.120661 2.221147
-#> 5: 1.958468 1.994247 2.038016 2.078314 2.173888
-#> 6: 1.920533 1.952630 1.994550 2.034434 2.124083
+#> 1: 2.090969 2.137203 2.201436 2.255054 2.385512
+#> 2: 2.057369 2.095740 2.156477 2.210859 2.325186
+#> 3: 2.019048 2.059242 2.114984 2.164290 2.272333
+#> 4: 1.980122 2.018569 2.072122 2.116639 2.217672
+#> 5: 1.939492 1.977428 2.030062 2.071027 2.165154
+#> 6: 1.898733 1.934761 1.987505 2.027312 2.118830
 ```
 
 Reported cases can be extracted using `get_predictions()` which returns summarised estimates by default.
@@ -187,20 +187,20 @@ Reported cases can be extracted using `get_predictions()` which returns summaris
 head(get_predictions(estimates))
 #>          date median     mean        sd lower_90 lower_50 lower_20 upper_20
 #>        <Date>  <num>    <num>     <num>    <num>    <num>    <num>    <num>
-#> 1: 2020-02-22     35  36.1970  9.502649       22       30       33       38
-#> 2: 2020-02-23     52  53.0510 12.951304       34       44       49       55
-#> 3: 2020-02-24     64  64.8065 15.137094       42       54       60       67
-#> 4: 2020-02-25     72  73.2935 16.813855       48       62       68       76
-#> 5: 2020-02-26     82  83.0000 17.551468       56       71       78       86
-#> 6: 2020-02-27    119 121.3625 25.697379       83      104      114      126
+#> 1: 2020-02-22     35  35.8265  9.698579       21       29       33       38
+#> 2: 2020-02-23     51  52.3270 12.825105       33       43       48       55
+#> 3: 2020-02-24     63  63.9410 15.072960       41       53       59       66
+#> 4: 2020-02-25     72  73.0440 16.499096       48       62       68       76
+#> 5: 2020-02-26     82  82.9345 18.419524       55       70       77       86
+#> 6: 2020-02-27    119 120.5335 25.020829       83      103      113      125
 #>    upper_50 upper_90
 #>       <num>    <num>
-#> 1:    42.00    52.05
-#> 2:    61.00    76.00
-#> 3:    74.00    92.00
-#> 4:    83.00   102.05
-#> 5:    94.00   114.00
-#> 6:   136.25   168.00
+#> 1:       42       53
+#> 2:       60       76
+#> 3:       73       89
+#> 4:       83      103
+#> 5:       94      117
+#> 6:      136      164
 ```
 
 A range of plots are returned (with the single summary plot shown below). These plots can also be generated using the following `plot` method.
@@ -272,8 +272,8 @@ knitr::kable(estimates$summary$summarised_results$table)
 
 |Region   |New infections per day |Expected change in reports |Effective reproduction no. |Rate of growth          |Doubling/halving time (days) |
 |:--------|:----------------------|:--------------------------|:--------------------------|:-----------------------|:----------------------------|
-|realland |2015 (1030 -- 3808)    |Likely decreasing          |0.85 (0.61 -- 1.1)         |-0.042 (-0.12 -- 0.035) |-17 (20 -- -6)               |
-|testland |3991 (2212 -- 7943)    |Likely decreasing          |0.85 (0.64 -- 1.1)         |-0.042 (-0.1 -- 0.038)  |-17 (18 -- -6.6)             |
+|realland |1972 (1032 -- 3836)    |Likely decreasing          |0.84 (0.62 -- 1.2)         |-0.044 (-0.11 -- 0.038) |-16 (18 -- -6.1)             |
+|testland |4027 (2097 -- 7765)    |Likely decreasing          |0.85 (0.61 -- 1.2)         |-0.042 (-0.11 -- 0.038) |-16 (18 -- -6.2)             |
 
 
 
