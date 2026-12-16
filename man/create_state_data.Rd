@@ -22,6 +22,9 @@ the states.
 A parameter with a \verb{<state_spec>} distribution (see \code{\link[=new_state]{new_state()}}) varies
 over time and keeps the prior of the state for its level. The
 hyperparameters of the components are appended as new parameters: \code{bp_sd}
-for a random walk, and \code{alpha} and \code{rho} for a Gaussian process.
+for a random walk, and \code{alpha} and \code{rho} for a Gaussian process. Those of a
+parameter that is not always reported over time (see \code{\link[=make_param]{make_param()}}) are
+prefixed with its name, e.g. \code{fraction_observed_bp_sd}, so that they can be
+told apart from those of R or I.
 }
 \keyword{internal}

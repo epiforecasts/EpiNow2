@@ -1182,7 +1182,10 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
 #' A parameter with a `<state_spec>` distribution (see [new_state()]) varies
 #' over time and keeps the prior of the state for its level. The
 #' hyperparameters of the components are appended as new parameters: `bp_sd`
-#' for a random walk, and `alpha` and `rho` for a Gaussian process.
+#' for a random walk, and `alpha` and `rho` for a Gaussian process. Those of a
+#' parameter that is not always reported over time (see [make_param()]) are
+#' prefixed with its name, e.g. `fraction_observed_bp_sd`, so that they can be
+#' told apart from those of R or I.
 #'
 #' @param params A list of `<EpiNow2.params>` without `NULL` distributions, so
 #'   that positions match the stan parameter ids.
@@ -1195,9 +1198,13 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   states <- list()
   for (i in seq_along(params)) {
     if (is_state_spec(params[[i]]$dist)) {
-      states <- c(
-        states, list(state_data(params[[i]], i, seeding_time, t, horizon))
-      )
+      state <- state_data(params[[i]], i, seeding_time, t, horizon)
+      if (!is.null(state) && !isTRUE(params[[i]]$trajectory)) {
+        state$components <- lapply(
+          state$components, prefix_hyper_params, params[[i]]$name
+        )
+      }
+      states <- c(states, list(state))
       params[[i]]$dist <- params[[i]]$dist$prior
     }
   }
@@ -1248,6 +1255,21 @@ create_state_data <- function(params, seeding_time, t, horizon) {
   counts <- startsWith(names(out), "n_")
   out[!counts] <- lapply(out[!counts], array)
   list(params = c(params, hyper_params), data = out)
+}
+
+#' Prefix the hyperparameters of a component with the name of its state
+#'
+#' @param comp The stan data of a component, from [rw_component_data()] or
+#'   [gp_component_data()].
+#' @param name The name of the parameter that varies over time.
+#' @return `comp` with each hyperparameter renamed to `<name>_<hyperparameter>`.
+#' @keywords internal
+prefix_hyper_params <- function(comp, name) {
+  comp$params <- lapply(comp$params, function(param) {
+    param$name <- paste(name, param$name, sep = "_")
+    param
+  })
+  comp
 }
 
 #' Stan data of one time-varying state

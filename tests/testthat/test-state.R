@@ -185,6 +185,34 @@ test_that("create_stan_params reports a parameter with a state over time", {
   expect_identical(trajectory_param_names(out), character(0))
 })
 
+test_that("create_stan_params names hyperparameters by their state", {
+  obs_state <- function(name, components) {
+    make_param(
+      name, new_state(Normal(0.5, 0.1), components = components),
+      lower_bound = 0, time_varying = TRUE
+    )
+  }
+  params <- c(
+    state_params("R", new_state(Normal(1, 0.1), components = list(gp()))),
+    list(
+      obs_state("fraction_observed", list(rw_component(5))),
+      obs_state("reporting_overdispersion", list(rw_component(10), gp()))
+    )
+  )
+  out <- stan_params(params)
+  ids <- out[startsWith(names(out), "param_id_")]
+  expect_false(anyDuplicated(names(ids)) > 0)
+  expect_identical(out$param_id_alpha, out$gp_alpha_id[1])
+  expect_identical(out$param_id_bp_sd, NULL)
+  expect_identical(out$param_id_fraction_observed_bp_sd, out$rw_sd_id[1])
+  expect_identical(
+    out$param_id_reporting_overdispersion_bp_sd, out$rw_sd_id[2]
+  )
+  expect_identical(
+    out$param_id_reporting_overdispersion_alpha, out$gp_alpha_id[2]
+  )
+})
+
 test_that("create_stan_params is a no-op without states", {
   out <- create_stan_params(state_params("R", Normal(0.5, 0.1)))
   expect_identical(out$n_states, 0L)
