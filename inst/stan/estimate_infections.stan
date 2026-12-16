@@ -74,9 +74,7 @@ transformed data {
 }
 
 parameters {
-  vector<lower = params_lower, upper = params_declared_upper>[
-    n_params_variable
-  ] params;
+  vector[n_params_variable] params_raw;
   array[estimate_r] real initial_infections;    // seed infections
   // delay parameters
   vector<lower = delay_params_lower>[delay_params_length] delay_params;
@@ -90,6 +88,9 @@ parameters {
 }
 
 transformed parameters {
+  vector[n_params_variable] params = params_to_bounds(
+    params_raw, params_lower, params_declared_upper, params_loc, params_scale
+  );
   // combined fixed + estimated nonparametric delay PMF
   vector[delay_np_pmf_length] delay_np_pmf_use = combine_np_pmf(
     delay_np_pmf, delay_n_np_est, delay_np_est_groups,
@@ -259,7 +260,8 @@ model {
   // parameter priors
   profile("param lp") {
     params_lp(
-      params, prior_dist, prior_dist_params, params_skip_state_init_prior
+      params, prior_dist, prior_dist_params, params_lower,
+      params_declared_upper, params_skip_state_init_prior
     );
   }
 

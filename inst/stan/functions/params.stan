@@ -131,10 +131,45 @@ void apply_prior_lp(real value, int dist,
 }
 
 /**
+ * Map unbounded parameters to their bounds
+ *
+ * The link is the logit for two finite bounds, the log distance from the bound
+ * for one, and the identity for none.
+ *
+ * @param raw Vector of unbounded parameters
+ * @param lb Vector of lower bounds
+ * @param ub Vector of upper bounds
+ * @param loc Vector of prior locations on the link scale
+ * @param scale Vector of prior scales on the link scale
+ * @return Vector of parameter values within their bounds
+ *
+ * @ingroup parameter_handlers
+ */
+vector params_to_bounds(vector raw, vector lb, vector ub, vector loc,
+                        vector scale) {
+  int n = num_elements(raw);
+  vector[n] out;
+  for (id in 1:n) {
+    real u = loc[id] + scale[id] * raw[id];
+    if (!is_inf(lb[id]) && !is_inf(ub[id])) {
+      out[id] = lb[id] + (ub[id] - lb[id]) * inv_logit(u);
+    } else if (!is_inf(lb[id])) {
+      out[id] = lb[id] + exp(u);
+    } else if (!is_inf(ub[id])) {
+      out[id] = ub[id] - exp(u);
+    } else {
+      out[id] = u;
+    }
+  }
+  return out;
+}
+
+/**
  * Apply a prior to a sampled parameter
  *
- * The prior is not truncated: the parameter is declared with its bounds, and
- * with fixed prior parameters the truncation term is constant.
+ * The prior is not truncated: the parameter is bounded through
+ * `params_to_bounds()`, and with fixed prior parameters the truncation term is
+ * constant.
  *
  * @param value Sampled parameter value.
  * @param dist Prior distribution type (0: lognormal, 1: gamma, 2: normal).
@@ -158,18 +193,21 @@ void prior_lp(real value, int dist, real p1, real p2) {
 /**
  * Update log density for parameter priors
  *
- * Adds the log density contributions from parameter priors to the target.
+ * Adds the log density contributions from parameter priors to the target,
+ * along with the log Jacobian of `params_to_bounds()`.
  *
  * @param params Vector of parameter values
  * @param prior_dist Array of prior distribution types (0: lognormal, 1: gamma, 2: normal)
  * @param prior_dist_params Vector of prior distribution parameters
+ * @param lb Vector of lower bounds
+ * @param ub Vector of upper bounds
  *
  * @ingroup parameter_handlers
  */
 void params_lp(vector params, array[] int prior_dist,
-              vector prior_dist_params) {
+               vector prior_dist_params, vector lb, vector ub) {
   params_lp(
-    params, prior_dist, prior_dist_params,
+    params, prior_dist, prior_dist_params, lb, ub,
     rep_array(0, num_elements(params))
   );
 }
@@ -177,26 +215,36 @@ void params_lp(vector params, array[] int prior_dist,
 /**
  * Update log density for parameter priors, skipping initial-value state levels
  *
- * Skips the parameters flagged in `params_skip_state_init_prior`, the levels
- * of states with their prior on the initial value.
+ * Skips the priors of the parameters flagged in
+ * `params_skip_state_init_prior`, the levels of states with their prior on the
+ * initial value. The log Jacobian of `params_to_bounds()` is added for all
+ * parameters.
  *
  * @param params Vector of parameter values
  * @param prior_dist Array of prior distribution types
  * @param prior_dist_params Vector of prior distribution parameters
+ * @param lb Vector of lower bounds
+ * @param ub Vector of upper bounds, as given to `params_to_bounds()`
  * @param params_skip_state_init_prior Array, 1 to skip the prior of a
  *   parameter
  *
  * @ingroup parameter_handlers
  */
 void params_lp(vector params, array[] int prior_dist,
-              vector prior_dist_params,
-              array[] int params_skip_state_init_prior) {
+               vector prior_dist_params, vector lb, vector ub,
+               array[] int params_skip_state_init_prior) {
   for (id in 1:num_elements(params)) {
     if (!params_skip_state_init_prior[id]) {
       prior_lp(
         params[id], prior_dist[id],
         prior_dist_params[2 * id - 1], prior_dist_params[2 * id]
       );
+    }
+    if (!is_inf(lb[id])) {
+      target += log(params[id] - lb[id]);
+    }
+    if (!is_inf(ub[id])) {
+      target += log(ub[id] - params[id]);
     }
   }
 }

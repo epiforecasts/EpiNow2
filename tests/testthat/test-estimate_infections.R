@@ -893,6 +893,8 @@ test_that("an initial-value prior does not bound the level of the Rt state", {
   fit <- suppressMessages(rstan::sampling(model, data = data, chains = 0))
   init <- captured$init()
   # a level above the maximum of the prior is a valid parameter value
-  init$params[level] <- 5
+  init$params_raw[level] <- (
+    params_link(5, data$params_lower[level], Inf) - data$params_loc[level]
+  ) / data$params_scale[level]
   expect_no_error(rstan::unconstrain_pars(fit, init))
 })

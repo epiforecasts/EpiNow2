@@ -712,14 +712,21 @@ create_initial_conditions <- function(stan_data, params) {
       FUN.VALUE = numeric(1)
     )
     if (stan_data$n_params_variable > 0) {
-      out$params <- array(rtruncnorm(
+      draws <- rtruncnorm(
         stan_data$n_params_variable,
-        a = stan_data$params_lower,
-        b = stan_data$params_upper,
+        a = stan_data$params_lower, b = stan_data$params_upper,
         mean = param_means, sd = param_sds
-      ))
+      )
+      # levels with their prior on the initial value are unbounded above
+      upper <- ifelse(
+        stan_data$params_skip_state_init_prior %||% 0 == 1,
+        Inf, stan_data$params_upper
+      )
+      out$params_raw <- array((params_link(
+        draws, stan_data$params_lower, upper
+      ) - stan_data$params_loc) / stan_data$params_scale)
     } else {
-      out$params <- array(numeric(0))
+      out$params_raw <- array(numeric(0))
     }
     out
   }
@@ -1057,6 +1064,52 @@ create_stan_delays <- function(..., time_points = 1L) {
   ret
 }
 
+#' Prior location and scale on the link scale of a bounded parameter
+#'
+#' Uses the delta method at the prior mean. Where the mean is not strictly
+#' inside the bounds or the standard deviation is not positive, the location is
+#' 0 and the scale 1.
+#'
+#' @param mean,sd Vectors of prior means and standard deviations.
+#' @param lower,upper Vectors of bounds.
+#' @return A list with elements `loc` and `scale`.
+#' @keywords internal
+prior_link_scale <- function(mean, sd, lower, upper) {
+  lo <- is.finite(lower)
+  up <- is.finite(upper)
+  d_lo <- ifelse(lo, mean - lower, NA_real_)
+  d_up <- ifelse(up, upper - mean, NA_real_)
+  link_sd <- fcase(
+    lo & up, sd * (upper - lower) / (d_lo * d_up),
+    lo, sd / d_lo,
+    up, sd / d_up,
+    default = sd
+  )
+  loc <- params_link(mean, lower, upper)
+  ok <- is.finite(loc) & is.finite(link_sd) & link_sd > 0
+  list(
+    loc = ifelse(ok, loc, 0),
+    scale = ifelse(ok, link_sd, 1)
+  )
+}
+
+#' Map a bounded parameter to its link scale
+#'
+#' @param x Vector of parameter values within `lower` and `upper`.
+#' @inheritParams prior_link_scale
+#' @return A vector of the same length as `x`.
+#' @keywords internal
+params_link <- function(x, lower, upper) {
+  lo <- is.finite(lower)
+  up <- is.finite(upper)
+  fcase(
+    lo & up, qlogis((x - lower) / (upper - lower)),
+    lo, log(x - lower),
+    up, log(upper - x),
+    default = x
+  )
+}
+
 ##' Create parameters for stan
 ##'
 ##' @param params A list of `<EpiNow2.params>` as created by [make_param()]
@@ -1145,6 +1198,12 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
     states$data$state_prior_on == 1
   ]
   params_skip_state_init_prior[params_variable_lookup[init_prior_ids]] <- 1L
+  link_upper <- ifelse(params_skip_state_init_prior == 1, Inf, params_upper)
+  prior_link <- prior_link_scale(
+    vapply(tparams$dist[!fixed], mean, numeric(1)),
+    vapply(tparams$dist[!fixed], sd, numeric(1)),
+    params_lower, link_upper
+  )
 
   ## extract distributions and parameters
   ret <- list(
@@ -1152,6 +1211,8 @@ create_stan_params <- function(params, seeding_time = 0L, t = NA_integer_,
     n_params_fixed = sum(fixed),
     params_lower = array(params_lower),
     params_upper = array(params_upper),
+    params_loc = array(prior_link$loc),
+    params_scale = array(prior_link$scale),
     params_skip_state_init_prior = array(params_skip_state_init_prior),
     params_fixed_lookup = array(params_fixed_lookup),
     params_variable_lookup = array(params_variable_lookup),
