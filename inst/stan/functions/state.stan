@@ -317,3 +317,21 @@ vector state_slice(int id, int len, real level, vector states,
   }
   return rep_vector(level, len);
 }
+
+/**
+ * Whether a parameter has a time-varying state
+ *
+ * @param id Parameter id
+ * @param state_param_id Parameter id of each state
+ * @return 1 if one of the states is the state of the parameter, otherwise 0
+ *
+ * @ingroup estimates_smoothing
+ */
+int has_state(int id, array[] int state_param_id) {
+  for (s in 1:num_elements(state_param_id)) {
+    if (state_param_id[s] == id) {
+      return 1;
+    }
+  }
+  return 0;
+}

@@ -223,3 +223,9 @@ test_that("state_level_upper unbounds levels with an initial-value prior", {
     c(Inf, 10, 3)
   )
 })
+
+test_that("has_state finds the parameters with a state", {
+  expect_equal(has_state(2, c(1L, 2L)), 1)
+  expect_equal(has_state(3, c(1L, 2L)), 0)
+  expect_equal(has_state(1, integer(0)), 0)
+})

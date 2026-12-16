@@ -263,6 +263,14 @@ format_samples_with_dates <- function(raw_samples, args, observations) {
   # Breakpoint effects
   out$breakpoints <- extract_breakpoints(raw_samples, args)
 
+  # Parameters that vary over time
+  for (param in intersect(
+    c("fraction_observed", "reporting_overdispersion"),
+    trajectory_param_names(args)
+  )) {
+    out[[param]] <- extract_latent_state(param, raw_samples, reported_dates)
+  }
+
   # Growth rate
   growth_rate <- extract_latent_state("r", raw_samples, reported_dates[-1])
   if (!is.null(growth_rate)) {

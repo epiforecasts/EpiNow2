@@ -65,3 +65,12 @@ test_that("accumulate_reports returns reports unchanged when nothing accumulates
 
   expect_equal(result, reports)
 })
+
+test_that("scale_obs_vec scales each report by its own fraction observed", {
+  reports <- c(100, 200, 300)
+  frac_obs <- c(0.4, 0.5, 0.1)
+  expect_equal(scale_obs_vec(reports, frac_obs), c(40, 100, 30))
+  expect_equal(
+    scale_obs_vec(reports, rep(0.5, 3)), scale_obs(reports, 0.5)
+  )
+})
