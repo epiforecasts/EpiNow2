@@ -913,8 +913,7 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 #' stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 #' "stanli". "stanli" uses the `stanli` package, needs no compilation and
 #' supports `method = "sampling"` and `"vb"` only (see
-#' [epinow2_stanli_model()]). For those methods we recommend it over
-#' "cmdstanr".
+#' [epinow2_stanli_model()]).
 #'
 #' @param return_fit Logical, defaults to TRUE. Should the fit stan model be
 #' returned.

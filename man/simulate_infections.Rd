@@ -68,8 +68,7 @@ observation model. Defaults to \code{\link[=obs_opts]{obs_opts()}}.}
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 "stanli". "stanli" uses the \code{stanli} package, needs no compilation and
 supports \code{method = "sampling"} and \code{"vb"} only (see
-\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). For those methods we recommend it over
-"cmdstanr".}
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
 \item{seeding_time}{Integer; the number of days before the first time point
 of \code{R}; default is \code{NULL}, in which case it is set to the maximum of the

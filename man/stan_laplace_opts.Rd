@@ -11,8 +11,7 @@ stan_laplace_opts(backend = "cmdstanr", trials = 10, ...)
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 "stanli". "stanli" uses the \code{stanli} package, needs no compilation and
 supports \code{method = "sampling"} and \code{"vb"} only (see
-\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). For those methods we recommend it over
-"cmdstanr".}
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
 \item{trials}{Numeric, defaults to 10. Number of attempts to use
 rstan::vb()] before failing.}

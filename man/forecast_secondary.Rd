@@ -37,8 +37,7 @@ defaulting to "reported_cases". Only used when primary is of class
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 "stanli". "stanli" uses the \code{stanli} package, needs no compilation and
 supports \code{method = "sampling"} and \code{"vb"} only (see
-\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). For those methods we recommend it over
-"cmdstanr".}
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 
 \item{samples}{Numeric, number of posterior samples to simulate from. The
 default is to use all samples in the \code{primary} input when present. If not

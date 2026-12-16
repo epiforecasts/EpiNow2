@@ -55,8 +55,7 @@ observation model. Defaults to \code{\link[=obs_opts]{obs_opts()}}.}
 stan models. Supported arguments are "rstan" (default), "cmdstanr" or
 "stanli". "stanli" uses the \code{stanli} package, needs no compilation and
 supports \code{method = "sampling"} and \code{"vb"} only (see
-\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}). For those methods we recommend it over
-"cmdstanr".}
+\code{\link[=epinow2_stanli_model]{epinow2_stanli_model()}}).}
 }
 \value{
 A data.table of simulated secondary observations (column \code{secondary})
