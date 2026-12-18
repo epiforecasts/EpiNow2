@@ -50,9 +50,7 @@ extract_latent_state <- function(param, samples, dates) {
 #' Extract breakpoint effects
 #'
 #' Breakpoint effects, including the steps set by `rw` in [rt_opts()], are
-#' the steps of the random walk on log Rt. Steps of random walks on other
-#' parameters are left out: their step sizes have parameters of their own
-#' (see [create_state_data()]), not `bp_sd`.
+#' the steps of the random walk on log Rt.
 #'
 #' @param samples Extracted stan model (using [rstan::extract()])
 #' @param data Stan data list.
@@ -60,14 +58,12 @@ extract_latent_state <- function(param, samples, dates) {
 #'   the model has no breakpoints.
 #' @keywords internal
 extract_breakpoints <- function(samples, data) {
-  if (!isTRUE(data$n_rw_knots > 0) || is.null(data$param_id_bp_sd)) {
+  if (!isTRUE(data$n_rw_knots > 0)) {
     return(NULL)
   }
-  ## each random walk component owns a contiguous run of the steps
-  own <- rep(
-    as.vector(data$rw_sd_id) == data$param_id_bp_sd,
-    as.vector(data$rw_knots_n)
-  )
+  ## each random walk owns a contiguous run of the steps, in stacked order
+  rw <- state_components(data)[type == "rw"]
+  own <- rep(rw$param == "R", data$rw_knots_n[rw$index])
   if (!any(own)) {
     return(NULL)
   }
@@ -84,58 +80,35 @@ extract_breakpoints <- function(samples, data) {
 #' @param samples Extracted stan model (using [rstan::extract()])
 #' @param args Stan data list containing param_id_* and params_variable_lookup
 #'   for parameter naming.
-#' @return A `<data.table>` with columns: variable, sample, value,
-#'   or NULL if parameters don't exist in the samples
+#' @return A `<data.table>` with columns: variable, strat (for a
+#'   hyperparameter, the parameter whose state it belongs to), sample and
+#'   value, or NULL if parameters don't exist in the samples
 #' @keywords internal
 extract_parameters <- function(samples, args) {
   # Check if params exist
   if (!("params" %in% names(samples))) {
     return(NULL)
   }
-
-  # Extract all parameters
   param_array <- samples[["params"]]
-  n_cols <- ncol(param_array)
 
-  # Build reverse lookup: column index -> parameter name
-  param_names <- rep(NA_character_, n_cols)
+  # named parameters, less those reported as trajectories, and the
+  # hyperparameters of the states, labelled by their parameter
+  ids <- param_ids(args)
+  named <- data.table(id = ids, variable = names(ids), strat = NA_character_)
+  named <- named[!variable %in% trajectory_param_names(args)]
+  vars <- rbind(named, state_hyper_params(args))
+  vars <- vars[id > 0]
+  vars[, col := args$params_variable_lookup[id]]
+  vars <- vars[col > 0 & col <= ncol(param_array)]
 
-  # Check all param_id_* variables to build the mapping
-  id_vars <- grep("^param_id_", names(args), value = TRUE)
-  for (id_var in id_vars) {
-    param_name <- sub("^param_id_", "", id_var)
-    id <- args[[id_var]]
-    if (!is.na(id) && id > 0) {
-      lookup_idx <- args[["params_variable_lookup"]][id]
-      if (!is.na(lookup_idx) && lookup_idx > 0 && lookup_idx <= n_cols) {
-        param_names[lookup_idx] <- param_name
-      }
-    }
-  }
-
-  # skip parameters reported as trajectories
-  trajectory_params <- trajectory_param_names(args)
-
-  # Extract all columns
-  samples_list <- lapply(seq_len(n_cols), function(i) {
-    # Use named parameter if available, otherwise use indexed name
-    par_name <- if (!is.na(param_names[i])) {
-      param_names[i]
-    } else {
-      paste0("params[", i, "]")
-    }
-    if (par_name %in% trajectory_params) {
-      return(NULL)
-    }
-
+  rbindlist(lapply(seq_len(nrow(vars)), function(i) {
     data.table(
-      variable = par_name,
-      sample = seq_along(param_array[, i]),
-      value = param_array[, i]
+      variable = vars$variable[i],
+      strat = vars$strat[i],
+      sample = seq_len(nrow(param_array)),
+      value = param_array[, vars$col[i]]
     )
-  })
-
-  rbindlist(samples_list)
+  }))
 }
 
 #' Name delay parameters for a single delay type

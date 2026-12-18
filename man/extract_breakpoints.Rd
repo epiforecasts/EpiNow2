@@ -17,8 +17,6 @@ the model has no breakpoints.
 }
 \description{
 Breakpoint effects, including the steps set by \code{rw} in \code{\link[=rt_opts]{rt_opts()}}, are
-the steps of the random walk on log Rt. Steps of random walks on other
-parameters are left out: their step sizes have parameters of their own
-(see \code{\link[=create_state_data]{create_state_data()}}), not \code{bp_sd}.
+the steps of the random walk on log Rt.
 }
 \keyword{internal}

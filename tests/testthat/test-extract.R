@@ -83,16 +83,18 @@ test_that("create_stan_params records trajectory parameters", {
 })
 
 test_that("extract_breakpoints keeps only the random walk steps of Rt", {
-  # Rt's walk (step sd id 6) has two steps, a second walk (id 7) has one
+  # Rt's walk has two steps, a walk on the fraction observed has one
   samples <- list(state_rw_steps = matrix(1:6, nrow = 2))
   data <- list(
-    n_rw_knots = 3L, rw_sd_id = array(c(6L, 7L)),
-    rw_knots_n = array(c(2L, 1L)), param_id_bp_sd = 6L
+    param_id_R = 1L, param_id_fraction_observed = 2L,
+    state_param_id = array(1:2), state_comp_n = array(c(1L, 1L)),
+    n_rw_components = 2L, n_rw_knots = 3L, rw_sd_id = array(c(4L, 5L)),
+    rw_knots_n = array(c(2L, 1L))
   )
   out <- extract_breakpoints(samples, data)
   expect_identical(sort(unique(out$strat)), 1:2)
   expect_identical(sort(out$value), 1:4)
   # without a walk on Rt there are no breakpoints
-  data$param_id_bp_sd <- NULL
+  data$state_param_id <- array(c(2L, 2L))
   expect_null(extract_breakpoints(samples, data))
 })

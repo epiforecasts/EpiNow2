@@ -61,9 +61,7 @@ transformed parameters {
         param_id_fraction_observed, params_fixed_lookup, params_variable_lookup, params_value,
         params
       );
-      scaled = scale_obs(
-        primary, rep_vector(fraction_observed, num_elements(primary))
-      );
+      scaled = scale_obs(primary, rep_vector(fraction_observed, 1));
     } else {
       scaled = primary;
     }
@@ -147,15 +145,14 @@ generated quantities {
     );
     // simulate secondary reports
     sim_secondary = report_rng(
-      secondary[(burn_in + 1):t],
-      rep_vector(reporting_overdispersion, t - burn_in), model_type
+      secondary[(burn_in + 1):t], rep_vector(reporting_overdispersion, 1),
+      model_type
     );
     // log likelihood of model
     if (return_likelihood) {
       log_lik = report_log_lik(
         obs[(burn_in + 1):t], secondary[(burn_in + 1):t],
-        rep_vector(reporting_overdispersion, t - burn_in), model_type,
-        obs_weight
+        rep_vector(reporting_overdispersion, 1), model_type, obs_weight
       );
     }
   }

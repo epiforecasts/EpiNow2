@@ -847,7 +847,7 @@ test_that("estimate_infections builds the Rt state from the Rt settings", {
   )$data
   expect_identical(as.integer(held_bp$n_rw_components), 0L)
   expect_identical(state_components(held_bp, "R")$type, 1L)
-  expect_null(held_bp$param_id_bp_sd)
+  expect_false("bp_sd" %in% state_hyper_params(held_bp)$variable)
 
   project <- capture_stan_data(rt = rt_opts(future = "project"))$data
   expect_identical(

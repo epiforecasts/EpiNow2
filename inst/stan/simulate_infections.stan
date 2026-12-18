@@ -116,15 +116,13 @@ generated quantities {
       if (obs_scale) {
         reports[i] = to_row_vector(
           scale_obs(
-            to_vector(reports[i]),
-            rep_vector(fraction_observed[i], num_elements(reports[i]))
+            to_vector(reports[i]), rep_vector(fraction_observed[i], 1)
           )
         );
       }
       // simulate reported cases
       imputed_reports[i] = report_rng(
-        to_vector(reports[i]),
-        rep_vector(reporting_overdispersion[i], num_elements(reports[i])),
+        to_vector(reports[i]), rep_vector(reporting_overdispersion[i], 1),
         model_type
       );
       r[i] = to_row_vector(calculate_growth(

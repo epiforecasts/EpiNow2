@@ -50,8 +50,7 @@ generated quantities {
 
       if (obs_scale) {
         scaled = scale_obs(
-          to_vector(primary[i]),
-          rep_vector(fraction_observed[i], num_elements(primary[i]))
+          to_vector(primary[i]), rep_vector(fraction_observed[i], 1)
         );
       } else {
         scaled = to_vector(primary[i]);
@@ -98,8 +97,7 @@ generated quantities {
       // simulate secondary reports
       sim_secondary[i] = report_rng(
         tail(secondary, all_dates ? t : horizon),
-        rep_vector(reporting_overdispersion[i], all_dates ? t : horizon),
-        model_type
+        rep_vector(reporting_overdispersion[i], 1), model_type
       );
     }
   }

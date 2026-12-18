@@ -203,13 +203,8 @@ estimate_infections <- function(data,
   params <- list(
     make_param("R", r_prior, lower_bound = 0, trajectory = TRUE),
     make_param("I", i_prior, lower_bound = 0, trajectory = TRUE),
-    make_param(
-      "fraction_observed", obs$scale, lower_bound = 0, time_varying = TRUE
-    ),
-    make_param(
-      "reporting_overdispersion", obs$dispersion, lower_bound = 0,
-      time_varying = TRUE
-    ),
+    make_param("fraction_observed", obs$scale, lower_bound = 0),
+    make_param("reporting_overdispersion", obs$dispersion, lower_bound = 0),
     make_param("pop", rt$pop, lower_bound = 0)
   )
 

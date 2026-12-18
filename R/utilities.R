@@ -447,21 +447,18 @@ stable_convolve <- function(a, b) {
 ##' @param dist `<dist_spec>` or `<state_spec>`, the (possibly time-varying)
 ##'   distribution of the parameter; default: NULL
 ##' @param lower_bound Numeric, lower bound for the parameter; default: -Inf
-##' @param trajectory Logical, whether the model always reports the parameter
-##'   over time. Its level is not reported as a scalar; default: `FALSE`
-##' @param time_varying Logical, whether the model supports a time-varying
-##'   state for the parameter. A parameter with a state is reported over time
-##'   whatever `trajectory` says; default: `trajectory`
+##' @param trajectory Logical, whether the model reports the parameter over
+##'   time. Only such a parameter may have a time-varying state. Its level is
+##'   not reported as a scalar; default: `FALSE`
 ##' @return A list with the parameter details, classed as "EpiNow2.param"
 ##' @keywords internal
 make_param <- function(name, dist = NULL, lower_bound = -Inf,
-                       trajectory = FALSE, time_varying = trajectory) {
+                       trajectory = FALSE) {
   params <- list(
     name = name,
     dist = dist,
     lower_bound = lower_bound,
-    trajectory = trajectory,
-    time_varying = time_varying
+    trajectory = trajectory
   )
   class(params) <- c("EpiNow2.param", "list")
   params

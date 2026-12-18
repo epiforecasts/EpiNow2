@@ -18,8 +18,9 @@ A named list of \verb{<data.table>}s as returned by
 \code{\link[=extract_latent_state]{extract_latent_state()}}, one per parameter.
 }
 \description{
-Rt and the back-calculation scaling are extracted with their own names
-and dates; this covers the other parameters with a time-varying state,
-which the model reports over the observed window and forecast horizon.
+The model saves the trajectories of all states stacked in \code{states}. Rt and
+the back-calculation scaling are extracted with their own names, so this
+covers the other parameters, which vary over the observed window and
+forecast horizon.
 }
 \keyword{internal}

@@ -296,42 +296,31 @@ vector state_initial_values(vector states, array[] int state_offset) {
 }
 
 /**
- * Whether a parameter varies over time
+ * Values of a parameter over time
  *
- * @param id Parameter id (0 if the parameter is not used)
- * @param state_param_id Parameter id of each state
- * @return 1 if the parameter has a state, 0 otherwise
+ * A parameter with a time-varying state takes its trajectory; any other
+ * takes its single value. Functions that use a parameter accept either
+ * length (see `broadcast()`), so a parameter varies over time as soon as it
+ * has a state, and a constant one costs no more than a scalar.
  *
- * @ingroup estimates_smoothing
- */
-int has_state(int id, array[] int state_param_id) {
-  for (s in 1:num_elements(state_param_id)) {
-    if (state_param_id[s] == id) {
-      return 1;
-    }
-  }
-  return 0;
-}
-
-/**
- * Trajectory of a parameter
- *
- * @param id Parameter id
- * @param len Length of the trajectory
- * @param level Value of every time point if the parameter has no state
+ * @param id Parameter id, 0 if the parameter is not used
+ * @param values Values of all parameters (see `get_all_params()`)
  * @param states Stacked state trajectories (see `get_all_states()`)
  * @param state_param_id Parameter id of each state
  * @param state_offset Offset of each state in `states`
- * @return A vector of length `len`
+ * @param state_length Trajectory length of each state
+ * @return The trajectory of the parameter, or its value (0 if `id` is 0) as
+ *   a vector of length 1
  *
  * @ingroup estimates_smoothing
  */
-vector state_slice(int id, int len, real level, vector states,
-                   array[] int state_param_id, array[] int state_offset) {
+vector get_param_values(int id, vector values, vector states,
+                        array[] int state_param_id, array[] int state_offset,
+                        array[] int state_length) {
   for (s in 1:num_elements(state_param_id)) {
     if (state_param_id[s] == id) {
-      return segment(states, state_offset[s] + 1, len);
+      return segment(states, state_offset[s] + 1, state_length[s]);
     }
   }
-  return rep_vector(level, len);
+  return rep_vector(id == 0 ? 0 : values[id], 1);
 }

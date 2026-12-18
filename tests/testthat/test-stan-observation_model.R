@@ -2,14 +2,14 @@ skip_on_cran()
 skip_on_os("windows")
 
 test_that("reporting_phi returns overdispersion or Poisson fallback", {
-  reporting_overdispersion <- c(0.5, 0.2)
+  reporting_overdispersion <- 0.5
   # Negative binomial: phi is the inverse square of the overdispersion
   expect_equal(
     reporting_phi(reporting_overdispersion, 1),
     1 / reporting_overdispersion^2
   )
   # Poisson: large phi so the negative binomial behaves like a Poisson
-  expect_equal(reporting_phi(reporting_overdispersion, 0), c(1e5, 1e5))
+  expect_equal(reporting_phi(reporting_overdispersion, 0), 1e5)
 })
 
 test_that("day_of_week_effect applies day of week effect correctly", {
@@ -25,13 +25,13 @@ test_that("day_of_week_effect applies day of week effect correctly", {
 
 test_that("scale_obs scales reports by fraction observed", {
   reports <- c(100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
-  frac_obs <- rep(0.5, 10)
+  frac_obs <- 0.5
 
   expected <- c(50, 100, 150, 200, 250, 300, 350, 400, 450, 500)
   result <- scale_obs(reports, frac_obs)
 
   expect_equal(result, expected)
-  # each report is scaled by the fraction observed at its time point
+  # a fraction observed that varies scales each report by its own value
   expect_equal(scale_obs(c(100, 200, 300), c(0.5, 0.25, 1)), c(50, 50, 300))
 })
 

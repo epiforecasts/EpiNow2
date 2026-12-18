@@ -1,4 +1,18 @@
 /**
+ * Values of a parameter at every time point
+ *
+ * @param x Values of a parameter (see `get_param_values()`), of length 1 or
+ *   `n`
+ * @param n Number of time points
+ * @return `x`, with a single value repeated `n` times
+ *
+ * @ingroup observation_model
+ */
+vector broadcast(vector x, int n) {
+  return num_elements(x) == 1 ? rep_vector(x[1], n) : x;
+}
+
+/**
  * Apply day of the week effect to reports
  *
  * This function applies a day of the week effect to a vector of reports.
@@ -31,8 +45,8 @@ vector day_of_week_effect(vector reports, array[] int day_of_week,
  * This function scales a vector of reports by a fraction observed.
  *
  * @param reports Vector of reports to be scaled.
- * @param fraction_observed Vector of the fraction observed at each time
- * point of `reports`.
+ * @param fraction_observed Fraction observed at each time point of
+ * `reports`, or a single value for all of them (see `get_param_values()`).
  *
  * @return A vector of scaled reports.
  *
@@ -42,7 +56,7 @@ vector day_of_week_effect(vector reports, array[] int day_of_week,
  * @ingroup observation_model
  */
 vector scale_obs(vector reports, vector fraction_observed) {
-  return reports .* fraction_observed;
+  return reports .* broadcast(fraction_observed, num_elements(reports));
 }
 
 /**
@@ -156,10 +170,8 @@ vector reporting_phi(vector reporting_overdispersion, int model_type) {
  * @param cases Array of integer observed cases.
  * @param case_times Array of integer time indices for observed cases.
  * @param reports Vector of expected reports.
- * @param reporting_overdispersion Vector of reporting overdispersion at each
- * time point of `reports`, or of length 1 for a single value at all time
- * points. A single value keeps the likelihood from evaluating the terms that
- * depend only on the overdispersion once per observation.
+ * @param reporting_overdispersion Reporting overdispersion at each time point
+ * of `reports`, or a single value for all of them (see `get_param_values()`).
  * @param model_type Integer indicating the model type (0 for Poisson, >0 for
  * Negative Binomial).
  * @param weight Real value for weighting the log density contribution.
@@ -236,8 +248,8 @@ vector accumulate_reports(vector reports, array[] int accumulate) {
  *
  * @param cases Array of integer observed cases.
  * @param reports Vector of expected reports.
- * @param reporting_overdispersion Vector of reporting overdispersion at each
- * time point of `reports`.
+ * @param reporting_overdispersion Reporting overdispersion at each time point
+ * of `reports`, or a single value for all of them.
  * @param model_type Integer indicating the model type (0 for Poisson, >0 for
  * Negative Binomial).
  * @param weight Real value for weighting the log likelihood contribution.
@@ -258,7 +270,9 @@ vector report_log_lik(array[] int cases, vector reports,
       log_lik[i] = poisson_lpmf(cases[i] | reports[i]) * weight;
     }
   } else {
-    vector[t] phi = reporting_phi(reporting_overdispersion, model_type);
+    vector[t] phi = broadcast(
+      reporting_phi(reporting_overdispersion, model_type), t
+    );
     for (i in 1:t) {
       log_lik[i] = neg_binomial_2_lpmf(
         cases[i] | reports[i], phi[i]
@@ -307,8 +321,8 @@ int neg_binomial_2_safe_rng(real mu, real phi) {
  * specified model type.
  *
  * @param reports Vector of expected reports.
- * @param reporting_overdispersion Vector of reporting overdispersion at each
- * time point of `reports`.
+ * @param reporting_overdispersion Reporting overdispersion at each time point
+ * of `reports`, or a single value for all of them.
  * @param model_type Integer indicating the model type (0 for Poisson, >0 for
  * Negative Binomial).
  *
@@ -320,7 +334,9 @@ array[] int report_rng(vector reports, vector reporting_overdispersion,
                        int model_type) {
   int t = num_elements(reports);
   array[t] int sampled_reports;
-  vector[t] phi = reporting_phi(reporting_overdispersion, model_type);
+  vector[t] phi = broadcast(
+    reporting_phi(reporting_overdispersion, model_type), t
+  );
 
   for (s in 1:t) {
     sampled_reports[s] = neg_binomial_2_safe_rng(reports[s], phi[s]);

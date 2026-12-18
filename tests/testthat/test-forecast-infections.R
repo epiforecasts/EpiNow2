@@ -17,7 +17,7 @@ test_that("forecast_infections errors when observation parameters vary", {
     list(make_param(
       "fraction_observed",
       new_state(Normal(0.5, 0.1), components = list(rw_component(5))),
-      lower_bound = 0, time_varying = TRUE
+      lower_bound = 0
     )),
     seeding_time = 7, t = 44, horizon = 7
   )

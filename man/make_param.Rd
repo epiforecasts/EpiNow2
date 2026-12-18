@@ -4,13 +4,7 @@
 \alias{make_param}
 \title{Internal function to create a parameter list}
 \usage{
-make_param(
-  name,
-  dist = NULL,
-  lower_bound = -Inf,
-  trajectory = FALSE,
-  time_varying = trajectory
-)
+make_param(name, dist = NULL, lower_bound = -Inf, trajectory = FALSE)
 }
 \arguments{
 \item{name}{Character, name of the parameter}
@@ -20,12 +14,9 @@ distribution of the parameter; default: NULL}
 
 \item{lower_bound}{Numeric, lower bound for the parameter; default: -Inf}
 
-\item{trajectory}{Logical, whether the model always reports the parameter
-over time. Its level is not reported as a scalar; default: \code{FALSE}}
-
-\item{time_varying}{Logical, whether the model supports a time-varying
-state for the parameter. A parameter with a state is reported over time
-whatever \code{trajectory} says; default: \code{trajectory}}
+\item{trajectory}{Logical, whether the model reports the parameter over
+time. Only such a parameter may have a time-varying state. Its level is
+not reported as a scalar; default: \code{FALSE}}
 }
 \value{
 A list with the parameter details, classed as "EpiNow2.param"
