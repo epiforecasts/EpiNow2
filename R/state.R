@@ -109,14 +109,14 @@ param_ids <- function(stan_data) {
 #' @keywords internal
 extract_varying_params <- function(samples, args, dates) {
   ids <- param_ids(args)
-  names <- names(ids)[match(args$state_param_id, ids)]
+  state_names <- names(ids)[match(args$state_param_id, ids)]
   ends <- cumsum(args$state_length)
   out <- list()
-  for (s in which(!names %in% c("R", "I"))) {
+  for (s in which(!state_names %in% c("R", "I"))) {
     trajectory <- samples$states[
       , (ends[s] - args$state_length[s] + 1):ends[s], drop = FALSE
     ]
-    out[[names[s]]] <- extract_latent_state(
+    out[[state_names[s]]] <- extract_latent_state(
       "x", list(x = trajectory), dates
     )
   }
