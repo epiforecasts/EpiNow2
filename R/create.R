@@ -1267,6 +1267,12 @@ create_state_data <- function(params, seeding_time, t, horizon) {
 state_data <- function(param, id, seeding_time, t, horizon) {
   state <- param$dist
   name <- param$name
+  ## a model that gives no time span has nowhere for a state to vary
+  if (is.na(t)) {
+    cli_abort(c(
+      "!" = "{.var {name}} cannot vary over time in this model."
+    ))
+  }
   if (state$prior_on == "initial" &&
         get_distribution(state$prior) == "fixed") {
     cli_abort(c(

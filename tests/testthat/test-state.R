@@ -154,7 +154,16 @@ test_that("create_stan_params accepts fixed state hyperparameters", {
   expect_identical(out$params_fixed_lookup[out$rw_sd_id], 1L)
 })
 
-test_that("create_stan_params errors for fixed states", {
+test_that("create_stan_params errors for fixed states or no time span", {
+  # a model that gives no time span cannot have a state
+  expect_error(
+    create_stan_params(list(make_param(
+      "fraction_observed",
+      new_state(Normal(0.5, 0.1), components = list(rw_component(5))),
+      lower_bound = 0
+    ))),
+    "cannot vary over time in this model"
+  )
   expect_error(
     stan_params(state_params("R", new_state(
       Fixed(0.4), prior_on = "initial", components = list(gp(diff = TRUE))
