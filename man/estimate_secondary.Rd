@@ -97,14 +97,17 @@ Estimates the relationship between a primary and secondary observation, for
 example hospital admissions and deaths or hospital admissions and bed
 occupancy. See \code{\link[=secondary_opts]{secondary_opts()}} for model structure options. See parameter
 documentation for model defaults and options. See the examples for case
-studies using synthetic data and
-\href{https://gist.github.com/seabbs/4f09d7609df298db7a86c31612ff9d17}{here}
-for an example of forecasting Covid-19 deaths from Covid-19 cases. See
-\href{https://gist.github.com/seabbs/4dad3958ca8d83daca8f02b143d152e6}{here} for
-a prototype function that may be used to estimate and forecast a secondary
-observation from a primary across multiple regions and
-\href{https://github.com/epiforecasts/covid.german.forecasts/blob/master/rt-forecast/death-from-cases.R}{here}
-for an application forecasting Covid-19 deaths in Germany and Poland.
+studies using synthetic data.
+
+A fit from \code{estimate_secondary()} can be passed to \code{\link[=forecast_secondary]{forecast_secondary()}}
+to forecast the secondary observation from observed or forecast primary
+observations. To simulate a secondary observation from a primary
+observation with fixed delay and scaling parameters, without fitting a
+model, use \code{\link[=simulate_secondary]{simulate_secondary()}}. See
+\code{vignette("estimate_secondary", package = "EpiNow2")} for the model
+definition and
+\code{vignette("forecasting_multiple_data_streams", package = "EpiNow2")} for a
+worked example that uses all three functions.
 }
 \examples{
 \donttest{
@@ -174,5 +177,6 @@ options(old_opts)
 }
 }
 \seealso{
-\code{\link[=get_samples]{get_samples()}} \code{\link[=get_predictions]{get_predictions()}} \code{\link[=get_parameters]{get_parameters()}}
+\code{\link[=forecast_secondary]{forecast_secondary()}} \code{\link[=simulate_secondary]{simulate_secondary()}} \code{\link[=get_samples]{get_samples()}}
+\code{\link[=get_predictions]{get_predictions()}} \code{\link[=get_parameters]{get_parameters()}}
 }

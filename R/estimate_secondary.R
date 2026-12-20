@@ -6,14 +6,17 @@
 #' example hospital admissions and deaths or hospital admissions and bed
 #' occupancy. See [secondary_opts()] for model structure options. See parameter
 #' documentation for model defaults and options. See the examples for case
-#' studies using synthetic data and
-#' [here](https://gist.github.com/seabbs/4f09d7609df298db7a86c31612ff9d17)
-#' for an example of forecasting Covid-19 deaths from Covid-19 cases. See
-#' [here](https://gist.github.com/seabbs/4dad3958ca8d83daca8f02b143d152e6) for
-#' a prototype function that may be used to estimate and forecast a secondary
-#' observation from a primary across multiple regions and
-#' [here](https://github.com/epiforecasts/covid.german.forecasts/blob/master/rt-forecast/death-from-cases.R)
-#' for an application forecasting Covid-19 deaths in Germany and Poland.
+#' studies using synthetic data.
+#'
+#' A fit from `estimate_secondary()` can be passed to [forecast_secondary()]
+#' to forecast the secondary observation from observed or forecast primary
+#' observations. To simulate a secondary observation from a primary
+#' observation with fixed delay and scaling parameters, without fitting a
+#' model, use [simulate_secondary()]. See
+#' `vignette("estimate_secondary", package = "EpiNow2")` for the model
+#' definition and
+#' `vignette("forecasting_multiple_data_streams", package = "EpiNow2")` for a
+#' worked example that uses all three functions.
 #'
 #' @param secondary A call to [secondary_opts()] or a list containing the
 #' following  binary variables: cumulative, historic, primary_hist_additive,
@@ -67,7 +70,8 @@
 #' - `args`: A list of arguments used for fitting (stan data).
 #' - `observations`: The input data (`<data.frame>`).
 #'
-#' @seealso [get_samples()] [get_predictions()] [get_parameters()]
+#' @seealso [forecast_secondary()] [simulate_secondary()] [get_samples()]
+#' [get_predictions()] [get_parameters()]
 #' @export
 #' @inheritParams estimate_infections
 #' @inheritParams update_secondary_args
@@ -541,15 +545,26 @@ convolve_and_scale <- function(data, type = c("incidence", "prevalence"),
 #' Forecast Secondary Observations Given a Fit from estimate_secondary
 #'
 #' @description
-#' This function forecasts secondary observations using the output of
-#' [estimate_secondary()] and either observed primary data or a forecast of
-#' primary observations. See the examples of [estimate_secondary()]
-#' for one use case. It can also be combined with [estimate_infections()] to
-#' produce a forecast for a secondary observation from a forecast of a primary
-#' observation. See the examples of [estimate_secondary()] for
-#' example use cases on synthetic data. See
-#' [here](https://gist.github.com/seabbs/4f09d7609df298db7a86c31612ff9d17)
-#' for an example of forecasting Covid-19 deaths from Covid-19 cases.
+#' This function forecasts secondary observations using the delay and scaling
+#' parameters estimated by [estimate_secondary()] and a primary observation
+#' for the forecast horizon. The primary observation (the `primary` argument)
+#' can be supplied as one of:
+#'
+#' - a `<data.frame>` of primary values by `date` (column `value`), for
+#'   example observed primary data. Without a `sample` column the same primary
+#'   values are used for each sample of the secondary forecast.
+#' - a `<data.frame>` of primary values by `date` and `sample`, for example
+#'   samples from a forecast of the primary observation, so that uncertainty
+#'   in the primary observation is carried into the secondary forecast.
+#' - an `<estimate_infections>` object as produced by [estimate_infections()],
+#'   in which case samples of `primary_variable` after the last date of the
+#'   [estimate_secondary()] fit are used.
+#'
+#' To simulate a secondary observation from fixed delay and scaling
+#' parameters rather than from a fit, use [simulate_secondary()]. See
+#' `vignette("forecasting_multiple_data_streams", package = "EpiNow2")` for a
+#' worked example forecasting a secondary observation from a forecast made
+#' with [estimate_infections()].
 #'
 #' @param estimate An object of class "estimate_secondary" as produced by
 #' [estimate_secondary()].
@@ -590,8 +605,63 @@ convolve_and_scale <- function(data, type = c("incidence", "prevalence"),
 #' @importFrom purrr map
 #' @inheritParams estimate_secondary
 #' @inheritParams stan_opts
-#' @seealso [estimate_secondary()]
+#' @seealso [estimate_secondary()] [simulate_secondary()]
 #' @export
+#' @examples
+#' \donttest{
+#' # set number of cores to use
+#' old_opts <- options()
+#' options(mc.cores = ifelse(interactive(), 4, 1))
+#'
+#' # load data.table for manipulation
+#' library(data.table)
+#'
+#' # make some example secondary incidence data
+#' cases <- example_confirmed
+#' cases <- as.data.table(cases)[, primary := confirm]
+#' # Assume that only 40 percent of cases are reported
+#' cases[, scaling := 0.4]
+#' # Parameters of the assumed log normal delay distribution
+#' cases[, meanlog := 1.8][, sdlog := 0.5]
+#'
+#' # Simulate secondary cases
+#' cases <- convolve_and_scale(cases, type = "incidence")
+#'
+#' # fit model to the first 60 days of example data
+#' est <- estimate_secondary(cases[1:60],
+#'   obs = obs_opts(scale = Normal(mean = 0.2, sd = 0.2), week_effect = FALSE)
+#' )
+#'
+#' #### Forecast from observed primary values ####
+#'
+#' primary <- cases[seq(61, .N), .(date, value = primary)]
+#' preds <- forecast_secondary(est, primary)
+#' plot(preds, new_obs = cases, from = "2020-05-01")
+#'
+#' #### Forecast from samples of primary values ####
+#'
+#' # here 100 samples are drawn around the observed primary values; in
+#' # practice these would usually be samples from a forecast of the primary
+#' primary_samples <- primary[, .(sample = 1:100), by = c("date", "value")]
+#' primary_samples[, value := rpois(.N, value)]
+#' sample_preds <- forecast_secondary(est, primary_samples)
+#' plot(sample_preds, new_obs = cases, from = "2020-05-01")
+#'
+#' #### Forecast from an estimate_infections() fit ####
+#'
+#' # estimate the primary observation over the fitted period and forecast it
+#' # samples and calculation time have been reduced for this example
+#' inf <- estimate_infections(cases[1:60, .(date, confirm = primary)],
+#'   generation_time = gt_opts(example_generation_time),
+#'   delays = delay_opts(example_incubation_period + example_reporting_delay),
+#'   rt = rt_opts(prior = LogNormal(mean = 2, sd = 0.1)),
+#'   stan = stan_opts(samples = 100, warmup = 200)
+#' )
+#' inf_preds <- forecast_secondary(est, inf)
+#' plot(inf_preds, new_obs = cases, from = "2020-05-01")
+#'
+#' options(old_opts)
+#' }
 forecast_secondary <- function(estimate,
                                primary,
                                primary_variable = "reported_cases",

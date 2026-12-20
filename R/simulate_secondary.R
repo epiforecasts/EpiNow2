@@ -7,9 +7,17 @@
 #' standard deviation of delays or observation scaling, must be fixed.
 #' Uncertain parameters are not allowed.
 #'
+#' This uses the same model as [estimate_secondary()] and
+#' [forecast_secondary()], but with fixed rather than estimated parameters, so
+#' no model fit is required. [forecast_secondary()] instead uses the
+#' parameters estimated by [estimate_secondary()]. Passing a primary
+#' trajectory that extends past the observed period (for example a forecast or
+#' a scenario of the primary observation) gives a projection of the secondary
+#' observation over that period.
+#'
 #' A function of the same name that was previously based on a reimplementation
 #' of that model in R with potentially time-varying scalings and delays is
-#' available as `convolve_and_scale()
+#' available as `convolve_and_scale()`.
 #' @param primary a data frame of primary reports (column `primary`) by date
 #'   (column `date`). Column `primary` must be numeric and `date` must be in
 #'   date format.
@@ -19,6 +27,8 @@
 #' @importFrom cli cli_abort
 #' @return A data.table of simulated secondary observations (column `secondary`)
 #'   by date.
+#' @seealso [estimate_secondary()] [forecast_secondary()]
+#'   [convolve_and_scale()]
 #' @export
 #' @examples
 #' \donttest{
@@ -30,6 +40,20 @@
 #'   delays = delay_opts(fix_parameters(example_reporting_delay)),
 #'   obs = obs_opts(family = "poisson")
 #' )
+#'
+#' ## project secondary observations beyond the observed period, here
+#' ## assuming primary observations stay at their last observed value for
+#' ## two weeks
+#' future <- data.table(
+#'   date = max(cases$date) + 1:14,
+#'   primary = cases[.N, primary]
+#' )
+#' projection <- simulate_secondary(
+#'   rbind(cases[, .(date, primary)], future),
+#'   delays = delay_opts(fix_parameters(example_reporting_delay)),
+#'   obs = obs_opts(family = "poisson")
+#' )
+#' projection[date > max(cases$date)]
 #' }
 simulate_secondary <- function(primary,
                                day_of_week_effect = NULL,

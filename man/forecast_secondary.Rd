@@ -54,16 +54,84 @@ of forecast secondary observation posterior samples, and \code{forecast} a summa
 of the forecast secondary observation posterior.
 }
 \description{
-This function forecasts secondary observations using the output of
-\code{\link[=estimate_secondary]{estimate_secondary()}} and either observed primary data or a forecast of
-primary observations. See the examples of \code{\link[=estimate_secondary]{estimate_secondary()}}
-for one use case. It can also be combined with \code{\link[=estimate_infections]{estimate_infections()}} to
-produce a forecast for a secondary observation from a forecast of a primary
-observation. See the examples of \code{\link[=estimate_secondary]{estimate_secondary()}} for
-example use cases on synthetic data. See
-\href{https://gist.github.com/seabbs/4f09d7609df298db7a86c31612ff9d17}{here}
-for an example of forecasting Covid-19 deaths from Covid-19 cases.
+This function forecasts secondary observations using the delay and scaling
+parameters estimated by \code{\link[=estimate_secondary]{estimate_secondary()}} and a primary observation
+for the forecast horizon. The primary observation (the \code{primary} argument)
+can be supplied as one of:
+\itemize{
+\item a \verb{<data.frame>} of primary values by \code{date} (column \code{value}), for
+example observed primary data. Without a \code{sample} column the same primary
+values are used for each sample of the secondary forecast.
+\item a \verb{<data.frame>} of primary values by \code{date} and \code{sample}, for example
+samples from a forecast of the primary observation, so that uncertainty
+in the primary observation is carried into the secondary forecast.
+\item an \verb{<estimate_infections>} object as produced by \code{\link[=estimate_infections]{estimate_infections()}},
+in which case samples of \code{primary_variable} after the last date of the
+\code{\link[=estimate_secondary]{estimate_secondary()}} fit are used.
+}
+
+To simulate a secondary observation from fixed delay and scaling
+parameters rather than from a fit, use \code{\link[=simulate_secondary]{simulate_secondary()}}. See
+\code{vignette("forecasting_multiple_data_streams", package = "EpiNow2")} for a
+worked example forecasting a secondary observation from a forecast made
+with \code{\link[=estimate_infections]{estimate_infections()}}.
+}
+\examples{
+\donttest{
+# set number of cores to use
+old_opts <- options()
+options(mc.cores = ifelse(interactive(), 4, 1))
+
+# load data.table for manipulation
+library(data.table)
+
+# make some example secondary incidence data
+cases <- example_confirmed
+cases <- as.data.table(cases)[, primary := confirm]
+# Assume that only 40 percent of cases are reported
+cases[, scaling := 0.4]
+# Parameters of the assumed log normal delay distribution
+cases[, meanlog := 1.8][, sdlog := 0.5]
+
+# Simulate secondary cases
+cases <- convolve_and_scale(cases, type = "incidence")
+
+# fit model to the first 60 days of example data
+est <- estimate_secondary(cases[1:60],
+  obs = obs_opts(scale = Normal(mean = 0.2, sd = 0.2), week_effect = FALSE)
+)
+
+#### Forecast from observed primary values ####
+
+primary <- cases[seq(61, .N), .(date, value = primary)]
+preds <- forecast_secondary(est, primary)
+plot(preds, new_obs = cases, from = "2020-05-01")
+
+#### Forecast from samples of primary values ####
+
+# here 100 samples are drawn around the observed primary values; in
+# practice these would usually be samples from a forecast of the primary
+primary_samples <- primary[, .(sample = 1:100), by = c("date", "value")]
+primary_samples[, value := rpois(.N, value)]
+sample_preds <- forecast_secondary(est, primary_samples)
+plot(sample_preds, new_obs = cases, from = "2020-05-01")
+
+#### Forecast from an estimate_infections() fit ####
+
+# estimate the primary observation over the fitted period and forecast it
+# samples and calculation time have been reduced for this example
+inf <- estimate_infections(cases[1:60, .(date, confirm = primary)],
+  generation_time = gt_opts(example_generation_time),
+  delays = delay_opts(example_incubation_period + example_reporting_delay),
+  rt = rt_opts(prior = LogNormal(mean = 2, sd = 0.1)),
+  stan = stan_opts(samples = 100, warmup = 200)
+)
+inf_preds <- forecast_secondary(est, inf)
+plot(inf_preds, new_obs = cases, from = "2020-05-01")
+
+options(old_opts)
+}
 }
 \seealso{
-\code{\link[=estimate_secondary]{estimate_secondary()}}
+\code{\link[=estimate_secondary]{estimate_secondary()}} \code{\link[=simulate_secondary]{simulate_secondary()}}
 }
