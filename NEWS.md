@@ -45,6 +45,7 @@
 
 ## Bug fixes
 
+- A bug was fixed where `regional_epinow()` checked for plots in each region's output but cleared them from a different element, so they were kept when output was not returned.
 - A bug was fixed where the growth rate computed from the reproduction number in `estimate_infections()` could be NaN, or wrong, for a small reproduction number with a long generation time.
 - A bug was fixed where `plot_estimates()` failed when the observed data had an `accumulate` column.
 - `fill_missing()` with `missing_dates = "ignore"` no longer detects a fixed accumulation frequency and accumulates the data at the start. Detection only happens when `missing_dates = "accumulate"`.
