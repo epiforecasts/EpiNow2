@@ -429,25 +429,29 @@ check_gp_lengthscale <- function(rho, stan_data) {
   invisible(ls_range)
 }
 
-#' Check the approximate GP of a fitted model
+#' Check the approximate GPs of a fitted model
 #'
 #' @description
-#' Extracts the posterior lengthscale from a fitted model and passes it to
-#' [check_gp_lengthscale()].
+#' Extracts the posterior lengthscale of each Gaussian process from a fitted
+#' model and passes it to [check_gp_lengthscale()] with the settings of that
+#' process.
 #'
 #' @param fit A fitted Stan model.
 #' @inheritParams gp_ls_range
-#' @return Invisibly, the result of [check_gp_lengthscale()].
+#' @return `NULL`, invisibly. Called for its side effect of warning.
 #' @keywords internal
 check_gp_fit <- function(fit, stan_data) {
-  rho_idx <- stan_data$params_variable_lookup[stan_data$param_id_rho]
-  if (is.null(fit) || !isTRUE(stan_data$n_gp_components > 0) ||
-        length(rho_idx) == 0 || is.na(rho_idx) || rho_idx == 0) {
+  cols <- stan_data$params_variable_lookup[stan_data$gp_rho_id]
+  if (is.null(fit) || !any(cols > 0)) {
     return(invisible(NULL))
   }
   params <- extract_stan_samples(fit, pars = "params")$params
-  if (rho_idx > ncol(params)) {
-    return(invisible(NULL))
+  gp_fields <- grep("^gp_", names(stan_data), value = TRUE)
+  for (k in which(cols > 0 & cols <= ncol(params))) {
+    gp <- stan_data
+    gp[gp_fields] <- lapply(stan_data[gp_fields], `[`, k)
+    gp$n_gp_components <- 1L
+    check_gp_lengthscale(params[, cols[k]], gp)
   }
-  check_gp_lengthscale(params[, rho_idx], stan_data)
+  invisible(NULL)
 }

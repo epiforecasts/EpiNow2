@@ -285,6 +285,8 @@ format_samples_with_dates <- function(raw_samples, args, observations) {
   }
 
 
+  out <- c(out, extract_varying_params(raw_samples, args, reported_dates))
+
   # Combine time-varying and static parameters
   combined <- combine_tv_and_static_params(out, raw_samples, args)
 

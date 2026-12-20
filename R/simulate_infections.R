@@ -196,6 +196,7 @@ simulate_infections <- function(R,
 
   ## set empty params matrix - variable parameters not supported here
   stan_data$params <- array(dim = c(1, 0))
+  stan_data$states <- array(dim = c(1, 0))
 
   ## day of week effect
   check_day_of_week_effect(day_of_week_effect, stan_data$week_effect)
@@ -453,7 +454,7 @@ forecast_infections <- function(estimates,
 
     ## allocate empty parameters
     stan_data <- allocate_empty(
-      stan_data, c("delay_params", "params"),
+      stan_data, c("delay_params", "params", "states"),
       n = stan_data$n
     )
 

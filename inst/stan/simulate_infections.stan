@@ -4,6 +4,7 @@ functions {
 #include functions/pmfs.stan
 #include functions/delays.stan
 #include functions/gaussian_process.stan
+#include functions/state.stan
 #include functions/rt.stan
 #include functions/infections.stan
 #include functions/observation_model.stan
@@ -27,6 +28,11 @@ data {
 #include data/params.stan
 #include data/estimate_infections_params.stan
   matrix[n, n_params_variable] params; // parameters
+  // trajectories of the parameters that vary over time, stacked
+  int<lower = 0> n_states;
+  array[n_states] int<lower = 1> state_param_id;
+  array[n_states] int<lower = 1> state_length;
+  matrix[n, sum(state_length)] states;
 }
 
 transformed data {
@@ -34,6 +40,8 @@ transformed data {
     delay_types, delay_types_p, delay_types_id,
     delay_types_groups, delay_max, delay_np_pmf_groups
   );
+  int n_params = n_params_fixed + n_params_variable;
+  array[n_states] int state_offset = ragged_offsets(state_length);
 }
 
 generated quantities {
@@ -43,21 +51,21 @@ generated quantities {
   array[n, t - seeding_time] int imputed_reports;
   matrix[n, t - seeding_time - 1] r;
   {
-    vector[n] reporting_overdispersion = get_param(
-      param_id_reporting_overdispersion, params_fixed_lookup, params_variable_lookup,
-      params_value, params
-    );
-    vector[n] fraction_observed = get_param(
-      param_id_fraction_observed, params_fixed_lookup, params_variable_lookup,
-      params_value, params
-    );
-
-    vector[n] pop = get_param(
-      param_id_pop, params_fixed_lookup, params_variable_lookup,
-      params_value, params
-    );
-
     for (i in 1:n) {
+      vector[n_params] param_values = get_all_params(
+        params_fixed_lookup, params_variable_lookup, params_value,
+        to_vector(params[i])
+      );
+      vector[sum(state_length)] sample_states = to_vector(states[i]);
+      vector[t - seeding_time] fraction_observed = broadcast(get_param_values(
+        param_id_fraction_observed, param_values, sample_states,
+        state_param_id, state_offset, state_length
+      ), t - seeding_time);
+      real pop = get_param_values(
+        param_id_pop, param_values, sample_states, state_param_id,
+        state_offset, state_length
+      )[1];
+
       // generate infections from Rt trace
       vector[delay_type_max[delay_id_generation_time] + 1] gt_rev_pmf;
         gt_rev_pmf = get_delay_rev_pmf(
@@ -69,7 +77,7 @@ generated quantities {
 
       infections[i] = to_row_vector(generate_infections(
         to_vector(R[i]), seeding_time, gt_rev_pmf, initial_infections[i],
-        pop[i], use_pop, pop_floor, future_time, obs_scale, fraction_observed[i],
+        pop, use_pop, pop_floor, future_time, obs_scale, fraction_observed[1],
         initial_as_scale
       ));
 
@@ -115,12 +123,15 @@ generated quantities {
       // scale observations
       if (obs_scale) {
         reports[i] = to_row_vector(
-          scale_obs(to_vector(reports[i]), fraction_observed[i])
+          scale_obs(to_vector(reports[i]), fraction_observed)
         );
       }
       // simulate reported cases
       imputed_reports[i] = report_rng(
-        to_vector(reports[i]), reporting_overdispersion[i], model_type
+        to_vector(reports[i]), broadcast(get_param_values(
+          param_id_reporting_overdispersion, param_values, sample_states,
+          state_param_id, state_offset, state_length
+        ), t - seeding_time), model_type
       );
       r[i] = to_row_vector(calculate_growth(
         to_vector(infections[i]), seeding_time, gt_rev_pmf, growth_method

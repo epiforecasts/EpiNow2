@@ -16,6 +16,14 @@ test_that("report_log_lik matches R densities for each model type", {
       cases, size = 1 / overdispersion^2, mu = expected_reports, log = TRUE
     )
   )
+  # an overdispersion that varies applies its own value at each time point
+  overdispersion <- c(0.5, 0.2, 1, 0.3)
+  expect_equal(
+    report_log_lik(cases, expected_reports, overdispersion, 1, 1),
+    dnbinom(
+      cases, size = 1 / overdispersion^2, mu = expected_reports, log = TRUE
+    )
+  )
 })
 
 test_that("report_log_lik scales each contribution by the weight", {
@@ -78,6 +86,12 @@ test_that("report_rng draws counts with the model variance", {
   # negative binomial model: variance mu + mu^2 * overdispersion^2
   expect_equal(
     apply(nb_draws[2:3, ], 1, var), reports[2:3] + reports[2:3]^2 * 0.25,
+    tolerance = 0.15
+  )
+  # an overdispersion that varies sets the variance at each time point
+  nb_draws <- replicate(4000, report_rng(reports, c(0.5, 0.5, 1), 1))
+  expect_equal(
+    apply(nb_draws[2:3, ], 1, var), reports[2:3] + reports[2:3]^2 * c(0.25, 1),
     tolerance = 0.15
   )
 })

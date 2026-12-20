@@ -13,8 +13,9 @@ extract_parameters(samples, args)
 for parameter naming.}
 }
 \value{
-A \verb{<data.table>} with columns: variable, sample, value,
-or NULL if parameters don't exist in the samples
+A \verb{<data.table>} with columns: variable, strat (for a
+hyperparameter, the parameter whose state it belongs to), sample and
+value, or NULL if parameters don't exist in the samples
 }
 \description{
 Extract samples from all parameters

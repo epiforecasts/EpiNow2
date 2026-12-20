@@ -197,12 +197,28 @@ test_that("get_all_states gives a zero-level identity state its component", {
   expect_equal(states, c(2 * exp(rw - mean(rw[1:2])), dev))
 })
 
-test_that("state_slice reads a parameter's trajectory or a constant", {
+test_that("get_param_values reads a trajectory or a single value", {
   states <- c(1.2, 1.3, 1.4, 0.8, 0.9)
-  offsets <- ragged_offsets(c(3L, 2L))
-  expect_equal(state_slice(4L, 2L, 9, states, c(1L, 4L), offsets), c(0.8, 0.9))
-  expect_equal(state_slice(2L, 3L, 9, states, c(1L, 4L), offsets), rep(9, 3))
+  lengths <- c(3L, 2L)
+  offsets <- ragged_offsets(lengths)
+  values <- c(5, 9, 7, 6)
+  read <- function(id) {
+    get_param_values(id, values, states, c(1L, 4L), offsets, lengths)
+  }
+  expect_equal(read(4L), c(0.8, 0.9))
+  expect_equal(read(1L), c(1.2, 1.3, 1.4))
+  # without a state, the value itself; an unused parameter (id 0) is zero
+  expect_equal(read(2L), 9)
+  expect_equal(read(0L), 0)
   expect_equal(state_initial_values(states, offsets), c(1.2, 0.8))
+})
+
+test_that("broadcast repeats, cuts or holds values to the requested length", {
+  expect_equal(broadcast(2, 3L), rep(2, 3))
+  expect_equal(broadcast(c(1, 2, 3), 3L), c(1, 2, 3))
+  expect_equal(broadcast(c(1, 2, 3), 2L), c(1, 2))
+  # past its end a trajectory holds its last value
+  expect_equal(broadcast(c(1, 2, 3), 5L), c(1, 2, 3, 3, 3))
 })
 
 test_that("gp_coefficients doubles the periodic kernel's coefficients", {

@@ -56,7 +56,7 @@ test_that("create_stan_params emits random walk state data", {
   expect_identical(out$comp_seg_value, array(1:3))
   # the step sd is a parameter of its own, after the level
   expect_identical(out$rw_sd_id, array(2L))
-  expect_identical(out$param_id_bp_sd, 2L)
+  expect_identical(state_hyper_params(out)$variable, "bp_sd")
   expect_identical(as.integer(out$prior_dist), c(2L, 2L))
   expect_equal(as.numeric(out$prior_dist_params), c(0.5, 0.1, 0, 0.1))
 })
@@ -72,8 +72,7 @@ test_that("create_stan_params emits Gaussian process state data", {
   # magnitude and lengthscale are parameters of their own, after the level
   expect_identical(out$gp_alpha_id, array(2L))
   expect_identical(out$gp_rho_id, array(3L))
-  expect_identical(out$param_id_alpha, 2L)
-  expect_identical(out$param_id_rho, 3L)
+  expect_identical(state_hyper_params(out)$variable, c("alpha", "rho"))
 })
 
 test_that("create_stan_params emits the link of each state", {
@@ -155,11 +154,15 @@ test_that("create_stan_params accepts fixed state hyperparameters", {
   expect_identical(out$params_fixed_lookup[out$rw_sd_id], 1L)
 })
 
-test_that("create_stan_params errors for unsupported or fixed states", {
-  state <- new_state(Normal(0.5, 0.1), components = list(rw_component(5)))
+test_that("create_stan_params errors for fixed states or no time span", {
+  # a model that gives no time span cannot have a state
   expect_error(
-    stan_params(list(make_param("pop", state, lower_bound = 0))),
-    "not supported by this model"
+    create_stan_params(list(make_param(
+      "fraction_observed",
+      new_state(Normal(0.5, 0.1), components = list(rw_component(5))),
+      lower_bound = 0
+    ))),
+    "cannot vary over time in this model"
   )
   expect_error(
     stan_params(state_params("R", new_state(
@@ -167,6 +170,48 @@ test_that("create_stan_params errors for unsupported or fixed states", {
     ))),
     "cannot be fixed"
   )
+})
+
+test_that("create_stan_params reports a parameter with a state over time", {
+  varying <- function(dist) {
+    make_param("fraction_observed", dist, lower_bound = 0)
+  }
+  state <- new_state(Normal(0.5, 0.1), components = list(rw_component(5)))
+  out <- stan_params(list(varying(state)))
+  expect_identical(out$state_param_id, array(1L))
+  expect_identical(trajectory_param_names(out), "fraction_observed")
+  # without a state it stays a scalar
+  out <- stan_params(list(varying(Normal(0.5, 0.1))))
+  expect_identical(out$n_states, 0L)
+  expect_identical(trajectory_param_names(out), character(0))
+})
+
+test_that("state_hyper_params labels hyperparameters by their state", {
+  obs_state <- function(name, components) {
+    make_param(
+      name, new_state(Normal(0.5, 0.1), components = components),
+      lower_bound = 0
+    )
+  }
+  params <- c(
+    state_params("R", new_state(Normal(1, 0.1), components = list(gp()))),
+    list(
+      obs_state("fraction_observed", list(rw_component(5))),
+      obs_state("reporting_overdispersion", list(rw_component(10), gp()))
+    )
+  )
+  out <- stan_params(params)
+  # hyperparameters are reached through their components, not by name
+  expect_false(any(c("param_id_bp_sd", "param_id_alpha") %in% names(out)))
+  hyper <- state_hyper_params(out)
+  expect_identical(hyper$id, as.integer(c(
+    out$rw_sd_id, out$gp_alpha_id, out$gp_rho_id
+  )))
+  expect_identical(hyper$variable, rep(c("bp_sd", "alpha", "rho"), each = 2))
+  expect_identical(hyper$strat, c(
+    "fraction_observed", "reporting_overdispersion",
+    rep(c("R", "reporting_overdispersion"), 2)
+  ))
 })
 
 test_that("create_stan_params is a no-op without states", {

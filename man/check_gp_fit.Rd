@@ -2,7 +2,7 @@
 % Please edit documentation in R/checks.R
 \name{check_gp_fit}
 \alias{check_gp_fit}
-\title{Check the approximate GP of a fitted model}
+\title{Check the approximate GPs of a fitted model}
 \usage{
 check_gp_fit(fit, stan_data)
 }
@@ -13,10 +13,11 @@ check_gp_fit(fit, stan_data)
 with one Gaussian process.}
 }
 \value{
-Invisibly, the result of \code{\link[=check_gp_lengthscale]{check_gp_lengthscale()}}.
+\code{NULL}, invisibly. Called for its side effect of warning.
 }
 \description{
-Extracts the posterior lengthscale from a fitted model and passes it to
-\code{\link[=check_gp_lengthscale]{check_gp_lengthscale()}}.
+Extracts the posterior lengthscale of each Gaussian process from a fitted
+model and passes it to \code{\link[=check_gp_lengthscale]{check_gp_lengthscale()}} with the settings of that
+process.
 }
 \keyword{internal}

@@ -31,6 +31,8 @@ test_that("scale_obs scales reports by fraction observed", {
   result <- scale_obs(reports, frac_obs)
 
   expect_equal(result, expected)
+  # a fraction observed that varies scales each report by its own value
+  expect_equal(scale_obs(c(100, 200, 300), c(0.5, 0.25, 1)), c(50, 50, 300))
 })
 
 test_that("truncate_obs truncates reports correctly", {
