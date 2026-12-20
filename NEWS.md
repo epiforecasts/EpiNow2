@@ -74,6 +74,7 @@
 - Added worked examples to the Stan documentation for several observation-model, convolution, PMF, reproduction-number and infection helper functions, including `accumulate_reports()`.
 - Removed stray `# nolint` comments that were rendered as visible text in the `growth_to_R()`, `R_to_growth()`, `example_incubation_period`, `example_reporting_delay` and `example_truncated` documentation, moving the line-length exclusion outside the roxygen block instead.
 - Added alt text to the CRAN downloads badge in the README.
+- Replaced the out-of-date gist links in the `estimate_secondary()` and `forecast_secondary()` documentation with links to the package vignettes, described how `estimate_secondary()`, `forecast_secondary()` and `simulate_secondary()` relate to each other, listed the `primary` input types accepted by `forecast_secondary()`, and added examples to `forecast_secondary()` and a projection example to `simulate_secondary()`.
 
 ## Internal
 
