@@ -621,7 +621,14 @@ forecast_secondary <- function(estimate,
     primary <- primary[date > max(get_predictions(estimate)$date, na.rm = TRUE)]
     primary <- primary[, .(date, sample, value)]
     if (!is.null(samples)) {
-      primary <- primary[sample(.N, samples, replace = TRUE)]
+      # resample whole trajectories so each keeps the values of one draw
+      sample_ids <- unique(primary$sample)
+      picked <- sample.int(length(sample_ids), samples, replace = TRUE)
+      kept <- data.table(
+        sample = sample_ids[picked], new_sample = seq_len(samples)
+      )
+      primary <- primary[kept, on = "sample", allow.cartesian = TRUE]
+      primary <- primary[, .(date, sample = new_sample, value)]
     }
   }
   ## rename to avoid conflict with estimate
