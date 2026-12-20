@@ -406,10 +406,30 @@ test_that("estimate_infections reports observation parameters over time", {
     after <- traj[, .(n = uniqueN(value)), by = sample]
     expect_true(any(after$n > 1))
   }
-  # forecasts carry the trajectories on
-  sims <- forecast_infections(out, samples = 10)
-  expect_s3_class(sims, "forecast_infections")
-  expect_true(nrow(get_samples(sims)[variable == "reported_cases"]) > 0)
+  # forecasts use the fitted trajectories and hold their last value after
+  # the end of the fit: with almost nothing observed from `cut` on, the
+  # forecast reports nothing from then on, including the days added to R
+  args <- out$args
+  s <- which(args$state_param_id == args$param_id_fraction_observed)
+  cut <- 25L
+  cols <- sum(args$state_length[seq_len(s - 1)]) +
+    seq(cut, args$state_length[s])
+  extract_fit <- extract_stan_samples
+  local_mocked_bindings(extract_stan_samples = function(...) {
+    draws <- extract_fit(...)
+    # only the draws of the fit have states, not those of the simulation
+    if (!is.null(draws$states)) draws$states[, cols] <- 1e-30
+    draws
+  })
+  n_R <- uniqueN(samples[variable == "R"]$date)
+  sims <- forecast_infections(
+    out, R = c(rep(NA_real_, n_R), rep(1, 5)), samples = 10
+  )
+  reported <- get_samples(sims)[variable == "reported_cases"]
+  first_date <- min(reported$date)
+  expect_equal(max(reported$date), first_date + n_R + 4)
+  expect_true(all(reported[date >= first_date + cut - 1]$value == 0))
+  expect_true(any(reported[date < first_date + cut - 1]$value > 0))
 })
 
 test_that("summary rejects the removed type = 'samples'", {
