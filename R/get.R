@@ -251,15 +251,17 @@ get_seeding_time <- function(delays, generation_time, rt = rt_opts()) {
 #'
 #' @export
 #' @examples
-#' \dontrun{
-#' # After fitting a model
+#' # get example model results
+#' fit <- readRDS(system.file(
+#'   package = "EpiNow2", "extdata", "example_estimate_infections.rds"
+#' ))
+#'
 #' samples <- get_samples(fit)
 #' # Filter to specific parameters
 #' R_samples <- samples[variable == "R"]
 #'
 #' # Get the raw list of arrays instead
 #' raw_samples <- get_samples(fit, format = "list")
-#' }
 get_samples <- function(object, ...) {
   UseMethod("get_samples")
 }
@@ -467,8 +469,11 @@ format_quantile_predictions <- function(samples, quantiles, forecast_date) {
 #'
 #' @export
 #' @examples
-#' \dontrun{
-#' # After fitting a model
+#' # get example model results
+#' fit <- readRDS(system.file(
+#'   package = "EpiNow2", "extdata", "example_estimate_infections.rds"
+#' ))
+#'
 #' # Get summary predictions (default)
 #' predictions <- get_predictions(fit)
 #'
@@ -477,7 +482,6 @@ format_quantile_predictions <- function(samples, quantiles, forecast_date) {
 #'
 #' # Get quantile predictions for scoringutils
 #' quantiles <- get_predictions(fit, format = "quantile")
-#' }
 get_predictions <- function(object, ...) {
   UseMethod("get_predictions")
 }

@@ -53,13 +53,15 @@ Extracts posterior samples from a fitted model. By default, combines all
 parameters into a single \verb{<data.table>} with dates and metadata added.
 }
 \examples{
-\dontrun{
-# After fitting a model
+# get example model results
+fit <- readRDS(system.file(
+  package = "EpiNow2", "extdata", "example_estimate_infections.rds"
+))
+
 samples <- get_samples(fit)
 # Filter to specific parameters
 R_samples <- samples[variable == "R"]
 
 # Get the raw list of arrays instead
 raw_samples <- get_samples(fit, format = "list")
-}
 }

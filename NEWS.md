@@ -74,6 +74,7 @@
 - Added worked examples to the Stan documentation for several observation-model, convolution, PMF, reproduction-number and infection helper functions, including `accumulate_reports()`.
 - Removed stray `# nolint` comments that were rendered as visible text in the `growth_to_R()`, `R_to_growth()`, `example_incubation_period`, `example_reporting_delay` and `example_truncated` documentation, moving the line-length exclusion outside the roxygen block instead.
 - Added alt text to the CRAN downloads badge in the README.
+- The `get_samples()` and `get_predictions()` examples now use the pre-computed `estimate_infections()` fit in `inst/extdata` instead of `\dontrun{}`, so they run during checks.
 
 ## Internal
 
