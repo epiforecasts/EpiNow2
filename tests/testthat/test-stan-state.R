@@ -213,9 +213,12 @@ test_that("get_param_values reads a trajectory or a single value", {
   expect_equal(state_initial_values(states, offsets), c(1.2, 0.8))
 })
 
-test_that("broadcast repeats a single value and keeps a trajectory", {
+test_that("broadcast repeats, cuts or holds values to the requested length", {
   expect_equal(broadcast(2, 3L), rep(2, 3))
   expect_equal(broadcast(c(1, 2, 3), 3L), c(1, 2, 3))
+  expect_equal(broadcast(c(1, 2, 3), 2L), c(1, 2))
+  # past its end a trajectory holds its last value
+  expect_equal(broadcast(c(1, 2, 3), 5L), c(1, 2, 3, 3, 3))
 })
 
 test_that("gp_coefficients doubles the periodic kernel's coefficients", {

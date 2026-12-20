@@ -1,15 +1,21 @@
 /**
- * Values of a parameter at every time point
+ * Values of a parameter at each of `n` time points
  *
- * @param x Values of a parameter (see `get_param_values()`), of length 1 or
- *   `n`
+ * A trajectory is cut after `n` time points or, if shorter, holds its last
+ * value, as a state does after its free window; a single value is repeated.
+ *
+ * @param x Values of a parameter (see `get_param_values()`)
  * @param n Number of time points
- * @return `x`, with a single value repeated `n` times
+ * @return A vector of length `n`
  *
  * @ingroup observation_model
  */
 vector broadcast(vector x, int n) {
-  return num_elements(x) == 1 ? rep_vector(x[1], n) : x;
+  int len = num_elements(x);
+  if (len >= n) {
+    return head(x, n);
+  }
+  return append_row(x, rep_vector(x[len], n - len));
 }
 
 /**

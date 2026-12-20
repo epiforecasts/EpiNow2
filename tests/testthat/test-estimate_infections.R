@@ -406,6 +406,10 @@ test_that("estimate_infections reports observation parameters over time", {
     after <- traj[, .(n = uniqueN(value)), by = sample]
     expect_true(any(after$n > 1))
   }
+  # forecasts carry the trajectories on
+  sims <- forecast_infections(out, samples = 10)
+  expect_s3_class(sims, "forecast_infections")
+  expect_true(nrow(get_samples(sims)[variable == "reported_cases"]) > 0)
 })
 
 test_that("summary rejects the removed type = 'samples'", {
