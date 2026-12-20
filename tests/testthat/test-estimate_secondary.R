@@ -108,6 +108,27 @@ test_that("forecast_secondary can return values from simulated data and plot
   expect_error(plot(inc_preds, new_obs = inc_cases, from = "2020-05-01"), NA)
 })
 
+test_that("forecast_secondary resamples whole trajectories from an
+           estimate_infections fit", {
+  infections <- get_test_fixtures()$estimate_infections
+  inc_short <- estimate_secondary(inc_cases[1:30],
+    obs = obs_opts(
+      scale = Normal(mean = 0.2, sd = 0.2, max = 1), week_effect = FALSE
+    ),
+    stan = stan_opts(samples = 50, warmup = 50, chains = 2, cores = 1),
+    verbose = FALSE
+  )
+  horizon <- uniqueN(
+    get_samples(infections)[
+      date > max(get_predictions(inc_short)$date, na.rm = TRUE), date
+    ]
+  )
+
+  inc_preds <- forecast_secondary(inc_short, infections, samples = 10)
+  expect_equal(uniqueN(inc_preds$samples$sample), 10)
+  expect_true(all(inc_preds$samples[, .N, by = sample]$N == horizon))
+})
+
 test_that("as_forecast_sample.forecast_secondary produces a valid forecast_sample", {
   skip_if_not_installed("scoringutils")
 
