@@ -88,8 +88,11 @@ secondary observations. For \code{estimate_truncation()} returns reconstructed
 observations adjusted for truncation.
 }
 \examples{
-\dontrun{
-# After fitting a model
+# get example model results
+fit <- readRDS(system.file(
+  package = "EpiNow2", "extdata", "example_estimate_infections.rds"
+))
+
 # Get summary predictions (default)
 predictions <- get_predictions(fit)
 
@@ -98,5 +101,4 @@ samples <- get_predictions(fit, format = "sample")
 
 # Get quantile predictions for scoringutils
 quantiles <- get_predictions(fit, format = "quantile")
-}
 }
