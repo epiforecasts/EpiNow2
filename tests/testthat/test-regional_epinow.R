@@ -134,3 +134,12 @@ test_that("regional_epinow produces expected output when run with region specifi
     c("summary", "infections", "reports", "R", "growth_rate")
   )
 })
+
+test_that("process_region removes plots when output is not returned", {
+  out <- list(plots = list(summary = "plot"), summary = "summary")
+  processed <- process_region(
+    out, "testland", timing = TRUE, return_output = FALSE
+  )
+  expect_false("plots" %in% names(processed))
+  expect_identical(processed[["summary"]], "summary")
+})

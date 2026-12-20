@@ -427,7 +427,7 @@ process_region <- function(out, target_region, timing,
     out[["estimated_reported_cases"]][["samples"]] <- NULL
   }
   if ("plots" %in% names(out) && !return_output) {
-    out[["estimated_reported_cases"]][["plots"]] <- NULL
+    out[["plots"]] <- NULL
   }
 
   if ("summary" %in% names(out)) {
