@@ -25,14 +25,6 @@ test_that("summary.epinow errors for a failed run", {
   expect_error(summary(failed), "Timed out")
 })
 
-test_that("summary.epinow errors for the defunct output argument", {
-  fit <- example_regional_output()$regional$testland
-  expect_error(
-    summary(fit, output = "estimates"),
-    class = "defunctError"
-  )
-})
-
 test_that("get_samples.epinow errors for a failed run", {
   expect_error(get_samples(failed), "failed epinow run")
 })

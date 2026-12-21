@@ -3,9 +3,14 @@
 ## New features
 
 - Added an experimental `stanli` backend, set with `stan_opts(backend = "stanli")`, which fits the models with the `stanli` package. Models need no compilation and are ready in milliseconds, and on the `estimate_infections()` example sampling took about four-fifths of the time it took with cmdstanr, so we recommend it over cmdstanr for sampling and variational inference. `stanli` is installed from r-universe.
+- `stan_sampling_opts()` (and so `stan_opts()`) gains an `init_method` argument. Setting it to "pathfinder" runs the pathfinder algorithm first, using its estimate of the posterior to initialise the NUTS sampler, instead of the default random initialisation. Requires the "cmdstanr" backend.
+- Added a vignette on modelling temporally aggregated data, showing how to use `fill_missing()` to prepare weekly data for `estimate_infections()` with accumulation.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.
 
 ## Breaking changes
+
+- Removed the deprecation errors added in 1.9.0: the `$` and `[[` accessors for old elements of `estimate_infections()`, `estimate_secondary()`, `estimate_truncation()` and `epinow()` objects, the `output` argument of `summary.epinow()`, `type = "samples"` in `summary.estimate_infections()`, and the numeric `pop` checks in `rt_opts()` and `simulate_infections()`.
+- `estimate_delay()` now errors in favour of `estimate_dist()`, and `dist_fit()` and `bootstrapped_dist_fit()` are deprecated.
 
 - The boundary factor and number of basis functions of the approximate Gaussian process are now chosen by default from the lengthscale prior, following Riutort-Mayol et al. (2023), rather than fixed at `boundary_scale = 1.5` and `basis_prop = 0.2`. For the periodic kernel only the number of basis functions is chosen, as it has no boundary. The previous defaults approximated the default lengthscale prior poorly, particularly at the most recent time points. `estimate_infections()` now warns when the posterior lengthscale is outside the range the approximation represents accurately. Set `basis_prop` and `boundary_scale` in `gp_opts()` to restore the previous behaviour.
 - The Ornstein-Uhlenbeck kernel (`matern_order = 1/2`) now chooses its number of basis functions from a relationship derived for that kernel, rather than reusing the Matern 3/2 relationship, which understated the number needed.
