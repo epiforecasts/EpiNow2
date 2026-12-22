@@ -751,7 +751,7 @@ stan_sampling_opts <- function(cores = getOption("mc.cores", 1L),
                                seed = as.integer(runif(1, 1, 1e8)),
                                future = FALSE,
                                max_execution_time = Inf,
-                               backend = c("rstan", "cmdstanr"),
+                               backend = c("rstan", "cmdstanr", "stanli"),
                                init_method = c("random", "pathfinder"),
                                ...) {
   dot_args <- list(...)
@@ -788,7 +788,8 @@ stan_sampling_opts <- function(cores = getOption("mc.cores", 1L),
   }
   dot_args$iter <- NULL
   dot_args$iter_sampling <- NULL
-  if (backend == "rstan") {
+  # stanli models are rstan models that rstan::sampling() runs on stanli
+  if (backend %in% c("rstan", "stanli")) {
     opts <- c(opts, list(
       cores = cores,
       warmup = warmup,
@@ -920,7 +921,10 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 #' laplace algorithm ("laplace") or pathfinder ("pathfinder").
 #'
 #' @param backend Character string indicating the backend to use for fitting
-#' stan models. Supported arguments are "rstan" (default) or "cmdstanr".
+#' stan models. Supported arguments are "rstan" (default), "cmdstanr" or
+#' "stanli". "stanli" uses the `stanli` package, needs no compilation and
+#' supports `method = "sampling"` and `"vb"` only (see
+#' [epinow2_stanli_model()]).
 #'
 #' @param return_fit Logical, defaults to TRUE. Should the fit stan model be
 #' returned.
@@ -949,7 +953,7 @@ stan_pathfinder_opts <- function(backend = "cmdstanr",
 stan_opts <- function(object = NULL,
                       samples = 2000,
                       method = c("sampling", "vb", "laplace", "pathfinder"),
-                      backend = c("rstan", "cmdstanr"),
+                      backend = c("rstan", "cmdstanr", "stanli"),
                       return_fit = TRUE,
                       ...) {
   method <- arg_match(method)
@@ -964,6 +968,9 @@ stan_opts <- function(object = NULL,
       )
     )
   }
+  if (backend == "stanli") {
+    check_stanli_installed()
+  }
   opts <- list()
   if (!is.null(object)) {
     if (backend_passed) {
@@ -974,7 +981,9 @@ stan_opts <- function(object = NULL,
         )
       )
     }
-    if (inherits(object, "stanmodel")) {
+    if (inherits(object, "stanli_stanmodel")) {
+      backend <- "stanli"
+    } else if (inherits(object, "stanmodel")) {
       backend <- "rstan"
     } else if (inherits(object, "CmdStanModel")) {
       backend <- "cmdstanr"
@@ -986,8 +995,16 @@ stan_opts <- function(object = NULL,
       )
     }
   } else {
-    backend <- arg_match(backend, values = c("rstan", "cmdstanr"))
     opts <- c(opts, list(backend = backend))
+  }
+  if (backend == "stanli" && !method %in% c("sampling", "vb")) {
+    cli_abort(
+      c(
+        "!" = "The {col_blue('stanli')} backend supports
+        {.var method} = {col_blue('sampling')} or {col_blue('vb')} only.",
+        "i" = "You've supplied {.strong {method}}."
+      )
+    )
   }
   opts <- c(opts, list(
     object = object,

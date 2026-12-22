@@ -270,9 +270,14 @@ expose_stan_fns <- function(files, target_dir, ...) {
     c(paste0("#include \"", epinow2_stan_header(), "\""), dots$includes),
     collapse = "\n"
   )
+  # The function files include functions/cpp/ from the package's Stan
+  # directory
   do.call(
     expose_stan_functions,
-    c(list(stanc(model_code = functions, allow_undefined = TRUE)), dots)
+    c(list(stanc(
+      model_code = functions, allow_undefined = TRUE,
+      isystem = system.file("stan", package = "EpiNow2")
+    )), dots)
   )
   invisible(NULL)
 }

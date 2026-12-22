@@ -58,7 +58,7 @@ fit_model_with_nuts <- function(args, future = FALSE, max_execution_time = Inf,
       fit <- tryCatch(
         withCallingHandlers(
           withTimeout(do.call(sample_func, stan_args),
-            timeout = max_time,
+            timeout = max_time, cpu = Inf,
             onTimeout = "silent"
           ),
           warning = function(w) {
@@ -83,7 +83,7 @@ fit_model_with_nuts <- function(args, future = FALSE, max_execution_time = Inf,
       )
     } else {
       fit <- withTimeout(do.call(sample_func, stan_args),
-        timeout = max_time,
+        timeout = max_time, cpu = Inf,
         onTimeout = "silent"
       )
     }
@@ -216,6 +216,11 @@ fit_model_approximate <- function(args, future = FALSE, id = "stan") {
   current_trials <- 0
 
   while (current_trials <= trials && is.null(fit)) {
+    # A retry gets another seed: stanli restores R's random number generator
+    # after each fit, so it would otherwise repeat the failed attempt
+    if (current_trials > 0 && !is.null(args$seed)) {
+      args$seed <- args$seed + 1L
+    }
     fit <- safe_fit(args)
 
     error <- fit[[2]]

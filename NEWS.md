@@ -2,6 +2,7 @@
 
 ## New features
 
+- Added an experimental `stanli` backend, set with `stan_opts(backend = "stanli")`, which fits the models with the `stanli` package. Models need no compilation and are ready in milliseconds, and on the `estimate_infections()` example sampling took about four-fifths of the time it took with cmdstanr, so we recommend it over cmdstanr for sampling and variational inference. `stanli` is installed from r-universe.
 - `stan_sampling_opts()` (and so `stan_opts()`) gains an `init_method` argument. Setting it to "pathfinder" runs the pathfinder algorithm first, using its estimate of the posterior to initialise the NUTS sampler, instead of the default random initialisation. Requires the "cmdstanr" backend.
 - Added a vignette on modelling temporally aggregated data, showing how to use `fill_missing()` to prepare weekly data for `estimate_infections()` with accumulation.
 - `get_samples()` now works on fits from `estimate_dist()`, returning the delay parameter samples by name or, with `format = "list"`, the raw arrays.

@@ -1,12 +1,7 @@
-// Pure Stan reference for renewal_infections(), used only by the tests.
+// Pure Stan definition for stanli, which cannot use the C++ header.
 
-/**
- * The renewal loop in pure Stan, with the same arguments and return value
- * as renewal_infections().
- */
-vector renewal_infections_stan(vector seed, vector R, vector gt_rev_pmf,
-                               real pop, int use_pop, real pop_floor,
-                               int nht) {
+vector renewal_infections(vector seed, vector R, vector gt_rev_pmf, real pop,
+                          int use_pop, data real pop_floor, int nht) {
   int uot = num_elements(seed);
   int ot = num_elements(R);
   int t = ot + uot;
