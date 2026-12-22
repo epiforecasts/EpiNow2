@@ -152,9 +152,9 @@ model_fits <- list(
 expect_same_log_density <- function(stanli_fit, rstan_fit) {
   upars <- rstan::unconstrain_pars(rstan_fit, rstan::get_inits(rstan_fit)[[1]])
   shifted <- upars + seq_along(upars) / (10 * length(upars))
-  # rstan drops the constant terms of sampling statements from log_prob() and
-  # stanli keeps them, so the log densities agree up to a constant, which is
-  # found at the first point.
+  # rstan drops the constant terms of sampling statements from log_prob() but
+  # stanli keeps them. The log densities differ by a constant, which we take
+  # from the first point.
   offset <- rstan::log_prob(stanli_fit, upars) -
     rstan::log_prob(rstan_fit, upars)
   for (u in list(upars, shifted)) {
