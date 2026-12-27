@@ -15,6 +15,7 @@ repos:
         exclude: >
           (?x)^(
           data/.*| 
+          inst/include/.*|
           (.*/|)\.Rprofile|
           (.*/|)\.Renviron|
           (.*/|)\.gitignore|
