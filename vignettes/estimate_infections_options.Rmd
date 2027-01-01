@@ -26,15 +26,27 @@ We first load the _EpiNow2_ package and also the _rstan_ package that we will us
 
 ``` r
 library("EpiNow2")
+#> Loading required package: distspec
+#> 
+#> Attaching package: 'distspec'
+#> The following objects are masked from 'package:stats':
+#> 
+#>     Gamma, sd
 #> 
 #> Attaching package: 'EpiNow2'
+#> The following objects are masked from 'package:distspec':
+#> 
+#>     bound_dist, collapse, convert_to_logmean, convert_to_logsd,
+#>     Dirichlet, discretise, discretize, Exp, fix_parameters, Fixed,
+#>     Gamma, get_distribution, get_parameters, get_pmf, is_constrained,
+#>     LogNormal, new_dist_spec, NonParametric, Normal, Weibull
 #> The following object is masked from 'package:stats':
 #> 
 #>     Gamma
 library("rstan")
 #> Loading required package: StanHeaders
 #> 
-#> rstan version 2.32.7 (Stan version 2.32.2)
+#> rstan version 2.39.1 (Stan version 2.39.0)
 #> For execution on a local, multicore CPU with excess RAM we recommend calling
 #> options(mc.cores = parallel::detectCores()).
 #> To avoid recompilation of unchanged Stan programs, we recommend calling
@@ -148,13 +160,13 @@ example_generation_time
 #>       mean:
 #>         1.4
 #>       sd:
-#>         0.48
+#>         0.89
 #>   rate:
 #>     - normal distribution:
 #>       mean:
 #>         0.38
 #>       sd:
-#>         0.25
+#>         0.21
 ```
 
 ## Initial reproduction number
@@ -182,22 +194,26 @@ def <- estimate_infections(reported_cases,
   delays = delay_opts(delay),
   rt = rt_opts(prior = rt_prior)
 )
+#> Warning: There were 2 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
 # summarise results
 summary(def)
 #>                         measure                 estimate
 #>                          <char>                   <char>
-#> 1:       New infections per day      2196 (1373 -- 3556)
+#> 1:       New infections per day      2197 (1385 -- 3672)
 #> 2:   Expected change in reports        Likely decreasing
-#> 3:   Effective reproduction no.       0.89 (0.71 -- 1.1)
-#> 4:               Rate of growth -0.031 (-0.097 -- 0.034)
-#> 5: Doubling/halving time (days)         -23 (20 -- -7.2)
+#> 3:   Effective reproduction no.       0.89 (0.72 -- 1.1)
+#> 4:               Rate of growth -0.031 (-0.093 -- 0.041)
+#> 5: Doubling/halving time (days)         -22 (17 -- -7.5)
 # elapsed time (in seconds)
 get_elapsed_time(def$fit)
 #>         warmup sample
-#> chain:1 51.688 14.776
-#> chain:2 44.533 16.303
-#> chain:3 46.709 18.709
-#> chain:4 53.842 20.750
+#> chain:1 32.869 17.654
+#> chain:2 44.869 15.885
+#> chain:3 55.161 22.951
+#> chain:4 50.139 13.821
 # summary plot
 plot(def)
 ```
@@ -216,22 +232,30 @@ agp <- estimate_infections(reported_cases,
   rt = rt_opts(prior = rt_prior),
   gp = gp_opts(basis_prop = 0.15)
 )
+#> Warning: There were 1 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
+#> Warning: ! The posterior median GP lengthscale (19.3 days) is shorter than the 58 days
+#>   the approximate GP can represent accurately.
+#> ℹ Increase `basis_prop` in `gp_opts()`, or use a lengthscale prior with more
+#>   weight on shorter lengthscales.
 # summarise results
 summary(agp)
-#>                         measure                 estimate
-#>                          <char>                   <char>
-#> 1:       New infections per day      2213 (1328 -- 3682)
-#> 2:   Expected change in reports        Likely decreasing
-#> 3:   Effective reproduction no.       0.89 (0.71 -- 1.1)
-#> 4:               Rate of growth -0.029 (-0.094 -- 0.037)
-#> 5: Doubling/halving time (days)         -24 (19 -- -7.3)
+#>                         measure                  estimate
+#>                          <char>                    <char>
+#> 1:       New infections per day       2524 (1599 -- 4145)
+#> 2:   Expected change in reports         Likely decreasing
+#> 3:   Effective reproduction no.         0.97 (0.8 -- 1.2)
+#> 4:               Rate of growth 0.00067 (-0.057 -- 0.066)
+#> 5: Doubling/halving time (days)          1000 (10 -- -12)
 # elapsed time (in seconds)
 get_elapsed_time(agp$fit)
 #>         warmup sample
-#> chain:1 41.297 19.604
-#> chain:2 49.544 22.628
-#> chain:3 45.034 15.246
-#> chain:4 44.896 24.419
+#> chain:1 35.065 27.450
+#> chain:2 33.776 17.633
+#> chain:3 39.274 21.548
+#> chain:4 35.546 18.116
 # summary plot
 plot(agp)
 ```
@@ -254,22 +278,26 @@ dep <- estimate_infections(reported_cases,
     pop = Normal(mean = 1000000, sd = 1000), future = "latest"
   )
 )
+#> Warning: There were 4 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
 # summarise results
 summary(dep)
 #>                         measure                 estimate
 #>                          <char>                   <char>
-#> 1:       New infections per day      2217 (1383 -- 3657)
+#> 1:       New infections per day      2258 (1345 -- 3845)
 #> 2:   Expected change in reports        Likely decreasing
-#> 3:   Effective reproduction no.       0.89 (0.72 -- 1.1)
-#> 4:               Rate of growth -0.029 (-0.094 -- 0.038)
-#> 5: Doubling/halving time (days)         -24 (18 -- -7.4)
+#> 3:   Effective reproduction no.         0.9 (0.7 -- 1.1)
+#> 4:               Rate of growth -0.028 (-0.097 -- 0.046)
+#> 5: Doubling/halving time (days)         -25 (15 -- -7.1)
 # elapsed time (in seconds)
 get_elapsed_time(dep$fit)
 #>         warmup sample
-#> chain:1 76.277 24.076
-#> chain:2 71.143 22.417
-#> chain:3 64.918 27.207
-#> chain:4 57.896 23.839
+#> chain:1 62.208 18.103
+#> chain:2 59.430 18.100
+#> chain:3 57.608 30.456
+#> chain:4 57.969 27.594
 # summary plot
 plot(dep)
 ```
@@ -306,22 +334,34 @@ trunc <- estimate_infections(reported_cases,
   truncation = trunc_opts(trunc_dist),
   rt = rt_opts(prior = rt_prior)
 )
+#> Warning: There were 500 transitions after warmup that exceeded the maximum treedepth. Increase max_treedepth above 12. See
+#> https://mc-stan.org/misc/warnings.html#maximum-treedepth-exceeded
+#> Warning: Examine the pairs() plot to diagnose sampling problems
+#> Warning: The largest R-hat is 1.6, indicating chains have not mixed.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#r-hat
+#> Warning: Bulk Effective Samples Size (ESS) is too low, indicating posterior means and medians may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#bulk-ess
+#> Warning: Tail Effective Samples Size (ESS) is too low, indicating posterior variances and tail quantiles may be unreliable.
+#> Running the chains for more iterations may help. See
+#> https://mc-stan.org/misc/warnings.html#tail-ess
 # summarise results
 summary(trunc)
 #>                         measure               estimate
 #>                          <char>                 <char>
-#> 1:       New infections per day    3627 (2198 -- 6336)
+#> 1:       New infections per day  4204 (2269 -- 901061)
 #> 2:   Expected change in reports      Likely increasing
-#> 3:   Effective reproduction no.      1.1 (0.85 -- 1.3)
-#> 4:               Rate of growth 0.02 (-0.047 -- 0.097)
-#> 5: Doubling/halving time (days)        35 (7.1 -- -15)
+#> 3:   Effective reproduction no.       1.1 (0.86 -- 19)
+#> 4:               Rate of growth 0.041 (-0.046 -- 0.22)
+#> 5: Doubling/halving time (days)        17 (3.2 -- -15)
 # elapsed time (in seconds)
 get_elapsed_time(trunc$fit)
-#>         warmup sample
-#> chain:1 48.221 15.066
-#> chain:2 51.337 17.153
-#> chain:3 51.464 22.987
-#> chain:4 52.126 21.368
+#>          warmup  sample
+#> chain:1  45.959  17.517
+#> chain:2  41.826  18.623
+#> chain:3 168.267 149.961
+#> chain:4  48.572  24.799
 # summary plot
 plot(trunc)
 ```
@@ -342,26 +382,22 @@ project_rt <- estimate_infections(reported_cases,
     prior = rt_prior, future = "project"
   )
 )
-#> Warning: There were 1 divergent transitions after warmup. See
-#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
-#> to find out why this is a problem and how to eliminate them.
-#> Warning: Examine the pairs() plot to diagnose sampling problems
 # summarise results
 summary(project_rt)
-#>                         measure                estimate
-#>                          <char>                  <char>
-#> 1:       New infections per day     2226 (1357 -- 3778)
-#> 2:   Expected change in reports       Likely decreasing
-#> 3:   Effective reproduction no.      0.89 (0.71 -- 1.1)
-#> 4:               Rate of growth -0.03 (-0.097 -- 0.045)
-#> 5: Doubling/halving time (days)        -23 (15 -- -7.2)
+#>                         measure                 estimate
+#>                          <char>                   <char>
+#> 1:       New infections per day      2248 (1379 -- 3807)
+#> 2:   Expected change in reports        Likely decreasing
+#> 3:   Effective reproduction no.       0.89 (0.71 -- 1.1)
+#> 4:               Rate of growth -0.029 (-0.096 -- 0.046)
+#> 5: Doubling/halving time (days)         -24 (15 -- -7.2)
 # elapsed time (in seconds)
 get_elapsed_time(project_rt$fit)
 #>         warmup sample
-#> chain:1 46.886 13.645
-#> chain:2 54.025 12.465
-#> chain:3 52.194 15.571
-#> chain:4 37.635 14.774
+#> chain:1 50.293 18.048
+#> chain:2 45.381 27.407
+#> chain:3 48.778 18.205
+#> chain:4 44.726 18.168
 # summary plot
 plot(project_rt)
 ```
@@ -383,18 +419,18 @@ fixed <- estimate_infections(reported_cases,
 summary(fixed)
 #>                         measure               estimate
 #>                          <char>                 <char>
-#> 1:       New infections per day 19435 (11164 -- 35721)
+#> 1:       New infections per day 19211 (10777 -- 34959)
 #> 2:   Expected change in reports             Increasing
-#> 3:   Effective reproduction no.       1.2 (1.2 -- 1.3)
-#> 4:               Rate of growth  0.054 (0.039 -- 0.07)
-#> 5: Doubling/halving time (days)         13 (9.9 -- 18)
+#> 3:   Effective reproduction no.       1.2 (1.1 -- 1.3)
+#> 4:               Rate of growth 0.054 (0.039 -- 0.069)
+#> 5: Doubling/halving time (days)          13 (10 -- 18)
 # elapsed time (in seconds)
 get_elapsed_time(fixed$fit)
 #>         warmup sample
-#> chain:1  3.874  1.718
-#> chain:2  3.280  1.611
-#> chain:3  3.848  2.164
-#> chain:4  3.428  1.676
+#> chain:1  1.910  0.987
+#> chain:2  2.044  1.103
+#> chain:3  2.042  1.009
+#> chain:4  2.215  1.056
 # summary plot
 plot(fixed)
 ```
@@ -429,18 +465,18 @@ bkp <- estimate_infections(bp_cases,
 summary(bkp)
 #>                         measure                  estimate
 #>                          <char>                    <char>
-#> 1:       New infections per day       2297 (1924 -- 2757)
+#> 1:       New infections per day       2298 (1955 -- 2753)
 #> 2:   Expected change in reports                Decreasing
 #> 3:   Effective reproduction no.        0.9 (0.87 -- 0.92)
-#> 4:               Rate of growth -0.028 (-0.035 -- -0.022)
+#> 4:               Rate of growth -0.028 (-0.034 -- -0.022)
 #> 5: Doubling/halving time (days)          -25 (-32 -- -20)
 # elapsed time (in seconds)
 get_elapsed_time(bkp$fit)
 #>         warmup sample
-#> chain:1  6.394  3.968
-#> chain:2  6.609  3.648
-#> chain:3  6.782  5.307
-#> chain:4  5.920  3.785
+#> chain:1  3.682  4.009
+#> chain:2  4.791  3.209
+#> chain:3  3.564  3.997
+#> chain:4  4.278  4.250
 # summary plot
 plot(bkp)
 ```
@@ -464,18 +500,18 @@ rw <- estimate_infections(reported_cases,
 summary(rw)
 #>                         measure                estimate
 #>                          <char>                  <char>
-#> 1:       New infections per day     2024 (1038 -- 3844)
+#> 1:       New infections per day     2010 (1060 -- 4048)
 #> 2:   Expected change in reports       Likely decreasing
-#> 3:   Effective reproduction no.      0.85 (0.61 -- 1.1)
-#> 4:               Rate of growth -0.041 (-0.11 -- 0.036)
-#> 5: Doubling/halving time (days)        -17 (19 -- -6.1)
+#> 3:   Effective reproduction no.      0.85 (0.61 -- 1.2)
+#> 4:               Rate of growth -0.041 (-0.11 -- 0.042)
+#> 5: Doubling/halving time (days)        -17 (16 -- -6.5)
 # elapsed time (in seconds)
 get_elapsed_time(rw$fit)
 #>         warmup sample
-#> chain:1 15.679 14.561
-#> chain:2 18.129 15.174
-#> chain:3 19.758 17.222
-#> chain:4 17.739 13.441
+#> chain:1  9.934 11.968
+#> chain:2 10.605 12.398
+#> chain:3  9.917  8.150
+#> chain:4 10.721  8.743
 # summary plot
 plot(rw)
 ```
@@ -492,22 +528,26 @@ no_delay <- estimate_infections(
   reported_cases,
   generation_time = gt_opts(example_generation_time)
 )
+#> Warning: There were 1 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
 # summarise results
 summary(no_delay)
 #>                         measure                  estimate
 #>                          <char>                    <char>
-#> 1:       New infections per day       2799 (2397 -- 3274)
+#> 1:       New infections per day       2785 (2383 -- 3300)
 #> 2:   Expected change in reports                Decreasing
-#> 3:   Effective reproduction no.       0.89 (0.81 -- 0.98)
-#> 4:               Rate of growth -0.031 (-0.064 -- 0.0022)
-#> 5: Doubling/halving time (days)          -22 (310 -- -11)
+#> 3:   Effective reproduction no.        0.89 (0.8 -- 0.98)
+#> 4:               Rate of growth -0.031 (-0.064 -- 0.0042)
+#> 5: Doubling/halving time (days)          -23 (160 -- -11)
 # elapsed time (in seconds)
 get_elapsed_time(no_delay$fit)
 #>         warmup sample
-#> chain:1 44.501 23.019
-#> chain:2 45.219 21.287
-#> chain:3 48.963 21.041
-#> chain:4 47.075 22.101
+#> chain:1 48.561 25.584
+#> chain:2 47.000 26.143
+#> chain:3 45.121 25.966
+#> chain:4 47.073 18.893
 # summary plot
 plot(no_delay)
 ```
@@ -534,18 +574,18 @@ non_parametric <- estimate_infections(reported_cases,
 summary(non_parametric)
 #>                         measure                  estimate
 #>                          <char>                    <char>
-#> 1:       New infections per day       2544 (2505 -- 2579)
+#> 1:       New infections per day       2543 (2490 -- 2590)
 #> 2:   Expected change in reports                Decreasing
-#> 3:   Effective reproduction no.       0.92 (0.83 -- 0.96)
+#> 3:   Effective reproduction no.       0.91 (0.82 -- 0.96)
 #> 4:               Rate of growth -0.024 (-0.025 -- -0.022)
 #> 5: Doubling/halving time (days)          -29 (-31 -- -28)
 # elapsed time (in seconds)
 get_elapsed_time(non_parametric$fit)
 #>         warmup sample
-#> chain:1  5.472  0.805
-#> chain:2  5.513  0.805
-#> chain:3  5.512  0.826
-#> chain:4  5.499  0.829
+#> chain:1  5.636  0.940
+#> chain:2  5.419  0.808
+#> chain:3  6.077  0.839
+#> chain:4  5.051  0.904
 # summary plot
 plot(non_parametric)
 ```
